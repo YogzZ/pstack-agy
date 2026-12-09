@@ -1,0 +1,49 @@
+{
+  "remote": "https://github.com/cursor/plugins",
+  "components": {
+    "pstack": {
+      "upstreamPath": "pstack",
+      "sha": "b87eb865a58305cf57ce461ee02dec56ce4166bd",
+      "exclude": [
+        ".cursor-plugin/",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "agents/",
+        "assets/",
+        "automations/",
+        "docs/",
+        "plugin.json",
+        "skills/make-bot-ui/",
+        "skills/poteto-mode/scripts/worktree-audit.sh"
+      ],
+      "renames": {
+        "skills/swarm": "skills/fanout"
+      }
+    },
+    "cursor-team-kit": {
+      "upstreamPath": "cursor-team-kit/skills",
+      "sha": "e46364b8be46000b7df0f260550cd712afbb8d36",
+      "include": [
+        "deslop/",
+        "fix-ci/",
+        "fix-merge-conflicts/",
+        "get-pr-comments/",
+        "make-pr-easy-to-review/",
+        "what-did-i-get-done/"
+      ]
+    },
+    "thermos": {
+      "upstreamPath": "thermos",
+      "sha": "118e73b0e196e4d49d5aade7ce6dd8985a621f68",
+      "exclude": [
+        ".cursor-plugin/",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "agents/",
+        "assets/"
+      ]
+    }
+  }
+}

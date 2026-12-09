@@ -1,0 +1,330 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, normalize, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const pluginRoot = join(repoRoot, "plugin");
+const skillsDir = join(pluginRoot, "skills");
+
+const ALLOWED_MANIFEST_KEYS = new Set([
+  "name",
+  "displayName",
+  "version",
+  "description",
+  "author",
+  "logo",
+  "homepage",
+  "repository",
+  "suggestedPrompts",
+  "disabled",
+]);
+
+function runSessionHook(sheetContent, extraEnv = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "pstack-agy-test-"));
+  try {
+    const env = { ...process.env, ...extraEnv };
+    if (sheetContent !== null) {
+      const sheetPath = join(dir, "pstack-models.md");
+      writeFileSync(sheetPath, sheetContent, "utf8");
+      env.PSTACK_MODELS_SHEET = sheetPath;
+    } else {
+      env.PSTACK_MODELS_SHEET = join(dir, "nonexistent-pstack-models.md");
+    }
+    const res = spawnSync("sh", ["./hooks/session-start.sh"], {
+      cwd: pluginRoot,
+      env,
+      encoding: "utf8",
+    });
+    assert.equal(res.status, 0, `hook exited ${res.status}: ${res.stderr}`);
+    assert.equal(res.stderr, "");
+    const parsed = JSON.parse(res.stdout);
+    // Strict protojson contract: only `{}` or `{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}`
+    const topKeys = Object.keys(parsed);
+    if (topKeys.length > 0) {
+      assert.deepEqual(topKeys, ["injectSteps"]);
+      assert.ok(Array.isArray(parsed.injectSteps) && parsed.injectSteps.length === 1);
+      assert.deepEqual(Object.keys(parsed.injectSteps[0]), ["systemMessage"]);
+      assert.deepEqual(Object.keys(parsed.injectSteps[0].systemMessage), ["systemMessage"]);
+      assert.equal(typeof parsed.injectSteps[0].systemMessage.systemMessage, "string");
+    }
+    return parsed;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function walkFiles(dir, extFilter) {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkFiles(full, extFilter));
+    else if (!extFilter || extFilter(full)) out.push(full);
+  }
+  return out;
+}
+
+describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
+  test("has standard AGY plugin root manifest (only allowed fields) and hooks.json with no agents/ or other-harness dirs", () => {
+    assert.equal(existsSync(join(pluginRoot, "plugin.json")), true);
+    assert.equal(existsSync(join(pluginRoot, "hooks.json")), true);
+    assert.equal(existsSync(join(pluginRoot, "hooks/session-start.sh")), true);
+    assert.ok((statSync(join(pluginRoot, "hooks/session-start.sh")).mode & 0o111) > 0);
+
+    for (const forbidden of [
+      "agents",
+      ".claude-plugin",
+      ".codex-plugin",
+      ".muse-plugin",
+      ".grok-plugin",
+      "pi",
+      "omp",
+      "opencode",
+      "vibe",
+      "grok",
+    ]) {
+      assert.equal(existsSync(join(pluginRoot, forbidden)), false, `unexpected entry: ${forbidden}`);
+    }
+
+    const manifest = JSON.parse(readFileSync(join(pluginRoot, "plugin.json"), "utf8"));
+    for (const key of Object.keys(manifest)) {
+      assert.ok(ALLOWED_MANIFEST_KEYS.has(key), `unknown top-level plugin.json field: ${key}`);
+    }
+    assert.equal(manifest.name, "pstack");
+    assert.equal(manifest.displayName, "pstack");
+    assert.equal(existsSync(join(pluginRoot, manifest.logo)), true);
+    assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length === 3);
+  });
+
+  test("renames swarm skill to fanout and removes all *-tools.md translation files", () => {
+    assert.equal(existsSync(join(skillsDir, "swarm")), false);
+    assert.equal(existsSync(join(skillsDir, "fanout/SKILL.md")), true);
+
+    const refs = readdirSync(join(skillsDir, "poteto-mode/references"));
+    for (const f of refs) {
+      assert.equal(f.endsWith("-tools.md"), false, `unexpected mapping file: ${f}`);
+      assert.notEqual(f, "grok.md");
+    }
+    assert.equal(existsSync(join(skillsDir, "setup-pstack/copilot.md")), false);
+    assert.equal(existsSync(join(skillsDir, "setup-pstack/references")), false);
+  });
+
+  test("contains zero leftover Claude-only, Cursor-only, or multi-platform references", () => {
+    const forbidden =
+      /agy-tools\.md|codex-tools\.md|copilot-tools\.md|pi-tools\.md|muse-tools\.md|vibe-tools\.md|freehand-tools\.md|AskUserQuestion|AskQuestion|TaskCreate|TaskUpdate|TodoWrite|ScheduleWakeup|SendMessage|subagent_type|run_in_background|pstack:poteto-agent|pstack:comment-sicko|pstack:thermo-nuclear|CLAUDE_CONFIG_DIR|CLAUDE_PLUGIN_ROOT|plugin-dev:skill-development|\.claude\/skills|CLAUDE\.md|pstack-models\.mdc|\.cursor\/|generalPurpose|agent-transcripts|cloud_base_branch|environment:\s*"cloud"|is_background|control-ui|control-cli|create-skill/;
+    const files = [
+      ...walkFiles(skillsDir, (p) => p.endsWith(".md")),
+      ...walkFiles(join(pluginRoot, "hooks"), (p) => p.endsWith(".md") || p.endsWith(".sh") || p.endsWith(".awk")),
+    ];
+    for (const f of files) {
+      const text = readFileSync(f, "utf8");
+      const m = text.match(forbidden);
+      assert.equal(m, null, `forbidden reference "${m?.[0]}" found in ${f}`);
+    }
+  });
+
+  test("every skill has valid YAML frontmatter, matching name, and stays under Antigravity's 24 KB limit", () => {
+    const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    assert.equal(dirs.length, 69);
+    for (const d of dirs) {
+      const skillPath = join(skillsDir, d.name, "SKILL.md");
+      assert.equal(existsSync(skillPath), true, `missing SKILL.md in ${d.name}`);
+      const size = statSync(skillPath).size;
+      assert.ok(size <= 24000, `${d.name}/SKILL.md is ${size} bytes (exceeds 24,000 byte limit)`);
+      const text = readFileSync(skillPath, "utf8");
+      assert.ok(text.startsWith("---\n"), `missing frontmatter in ${d.name}`);
+      const fm = text.slice(4, text.indexOf("\n---\n", 4));
+      assert.ok(fm.includes(`name: ${d.name}`), `name mismatch in ${d.name}`);
+      assert.match(fm, /^description:/m);
+    }
+  });
+
+  test("all relative Markdown links inside skills/ resolve to existing files or directories", () => {
+    const linkRe = /\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g;
+    for (const mdFile of walkFiles(skillsDir, (p) => p.endsWith(".md"))) {
+      const text = readFileSync(mdFile, "utf8");
+      for (const m of text.matchAll(linkRe)) {
+        const target = m[1].trim();
+        if (!target || /^(?:https?:|mailto:|customization:|<)/.test(target)) continue;
+        const resolved = normalize(join(dirname(mdFile), target));
+        assert.equal(existsSync(resolved), true, `broken link in ${mdFile}: ${target} -> ${resolved}`);
+      }
+    }
+  });
+});
+
+describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", () => {
+  test("core swarm skills explicitly instruct calling swarm, kill cleanup, and [done] board closeout", () => {
+    for (const skill of ["poteto-mode", "fanout", "arena", "interrogate", "thermos", "no-comments", "show-me-your-work"]) {
+      const body = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      assert.ok(
+        body.includes("explicitly instructs you to call") || body.includes("explicitly instructs you to use"),
+        `${skill} must explicitly instruct calling swarm`,
+      );
+      assert.ok(body.includes('swarm(action="kill"'), `${skill} must include swarm kill cleanup`);
+    }
+    for (const skill of ["poteto-mode", "fanout", "arena", "interrogate", "thermos", "no-comments"]) {
+      const body = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      assert.ok(body.includes("[done]"), `${skill} should include official [done] board closeout`);
+    }
+  });
+
+  test("poteto-mode and fanout encode official sizing, #seq citations, warm reuse, quota switch, and run_workflow split", () => {
+    const poteto = readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8");
+    assert.ok(poteto.includes("1` worker") && poteto.includes("2–5` vertical slices"));
+    assert.ok(poteto.includes("#seq"));
+    assert.ok(poteto.includes("swarm_wait"));
+    assert.ok(poteto.includes('swarm(action="model"'));
+    assert.ok(poteto.includes("run_workflow"));
+
+    const fanout = readFileSync(join(skillsDir, "fanout/SKILL.md"), "utf8");
+    assert.ok(fanout.includes("run_workflow"));
+    assert.ok(fanout.includes("#seq"));
+    assert.ok(fanout.includes("warm `waiting`"));
+  });
+
+  test("arena and interrogate enforce blind isolation and explain why swarm beats run_workflow for panels", () => {
+    for (const skill of ["arena", "interrogate"]) {
+      const body = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      assert.ok(body.includes("Blind isolation rule"), `${skill} missing blind isolation rule`);
+      assert.ok(body.includes("anti-crosstalk"), `${skill} missing anti-crosstalk note`);
+      assert.ok(body.includes("run_workflow"), `${skill} should document swarm vs run_workflow rationale`);
+    }
+  });
+
+  test("supplementary skills route specialized and single read-only tasks through invoke_subagent", () => {
+    assert.ok(readFileSync(join(skillsDir, "how/SKILL.md"), "utf8").includes('invoke_subagent(TypeName="research"'));
+    assert.ok(readFileSync(join(skillsDir, "teach/SKILL.md"), "utf8").includes('TypeName: "image-generator"'));
+    assert.ok(readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8").includes('TypeName: "browser"'));
+    assert.ok(readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8").includes('swarm(action="models", all=true)'));
+  });
+});
+
+describe("Layer 1: SessionStart hook and relaxed safe-charset model validation", () => {
+  test("injects routing mandate when no model sheet exists", () => {
+    const out = runSessionHook(null);
+    const msg = out.injectSteps?.[0]?.systemMessage?.systemMessage ?? "";
+    assert.ok(msg.includes("You have pstack (Antigravity-native)."));
+    assert.ok(!msg.includes("agy-tools.md"));
+  });
+
+  test("accepts concrete model IDs, display names, slashes, underscores, and legacy effort suffixes", () => {
+    const sheet = [
+      "# comment line should be ignored",
+      "unknown role: should-never-appear",
+      "feature, refactoring: gemini-4-carbon",
+      "bug-fix: anthropic/claude-opus-4.6",
+      "arena runners: Gemini 4 Neon (High), claude-opus-4-6, gpt-5.4 @xhigh",
+      "fanout workers: flash_lite",
+      "thermos reviewers: inherit",
+      "no-comments reviewer: auto",
+    ].join("\n");
+
+    const out = runSessionHook(sheet);
+    const msg = out.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(msg.includes("feature, refactoring: gemini-4-carbon"));
+    assert.ok(msg.includes("bug-fix: anthropic/claude-opus-4.6"));
+    assert.ok(msg.includes("arena runners: Gemini 4 Neon (High), claude-opus-4-6, gpt-5.4"));
+    assert.ok(msg.includes("fanout workers: flash_lite"));
+    assert.ok(msg.includes("thermos reviewers: inherit"));
+    assert.ok(msg.includes("no-comments reviewer: auto"));
+    assert.ok(!msg.includes("unknown role"));
+    assert.ok(!msg.includes("should-never-appear"));
+    assert.ok(!msg.includes("ignored the saved line"));
+  });
+
+  test("rejects unsafe characters, empty entries, path traversal, and unbalanced parens without leaking raw text", () => {
+    const sheet = [
+      "feature, refactoring: gemini-4-neon",
+      "bug-fix: $(rm -rf /)",
+      "perf-issue: model; evil",
+      "hillclimb: Gemini 4 (Unclosed",
+      "judgment and prose: ../etc/passwd",
+      "strongest judgment: ",
+      'thermos reviewers: "quoted"',
+    ].join("\n");
+
+    const out = runSessionHook(sheet);
+    const msg = out.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(msg.includes("feature, refactoring: gemini-4-neon"));
+    assert.ok(msg.includes("ignored the saved line"));
+    for (const role of ["bug-fix", "perf-issue", "hillclimb", "judgment and prose", "strongest judgment", "thermos reviewers"]) {
+      assert.ok(msg.includes(`\n${role}`), `expected ignored role: ${role}`);
+    }
+    assert.ok(!msg.includes("rm -rf"));
+    assert.ok(!msg.includes("evil"));
+    assert.ok(!msg.includes("Unclosed"));
+    assert.ok(!msg.includes("/etc/passwd"));
+    assert.ok(!msg.includes('"quoted"'));
+  });
+
+  test("session hook: off drops mandate while preserving valid role lines", () => {
+    const sheet = [
+      "arena runners: gemini-4-neon, claude-opus-4-6",
+      "session hook: off",
+    ].join("\n");
+
+    const out = runSessionHook(sheet);
+    const msg = out.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(!msg.includes("You have pstack"));
+    assert.ok(msg.includes("arena runners: gemini-4-neon, claude-opus-4-6"));
+  });
+
+  test("session hook: off with no role lines emits empty JSON object {}", () => {
+    const out = runSessionHook("session hook: off\n");
+    assert.deepEqual(out, {});
+  });
+
+  test("PSTACK_SESSION_HOOK=off env var suppresses mandate", () => {
+    const out = runSessionHook(null, { PSTACK_SESSION_HOOK: "off" });
+    assert.deepEqual(out, {});
+  });
+});
+
+describe("Layer 2: agy plugin validate --strict", () => {
+  test("passes Antigravity's native plugin validator with zero errors or warnings", () => {
+    const which = spawnSync("which", ["agy"], { encoding: "utf8" });
+    if (which.status !== 0) return;
+    const res = spawnSync("agy", ["plugin", "validate", "--strict", pluginRoot], { encoding: "utf8" });
+    assert.equal(res.status, 0, `agy plugin validate failed:\n${res.stdout}\n${res.stderr}`);
+  });
+});
+
+describe("Layer 3: live Language Server GetAllPlugins registration", () => {
+  test("confirms pstack is registered in Antigravity LS with 69 skills, 0 agents, and hooks enabled", async (t) => {
+    const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
+    const token = process.env.ANTIGRAVITY_CSRF_TOKEN;
+    if (!addr || !token) {
+      t.skip("ANTIGRAVITY_LS_ADDRESS or ANTIGRAVITY_CSRF_TOKEN not set");
+      return;
+    }
+
+    const resp = await fetch(`http://${addr}/exa.language_server_pb.LanguageServerService/GetAllPlugins`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-codeium-csrf-token": token,
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(resp.status, 200, `GetAllPlugins HTTP ${resp.status}`);
+    const data = await resp.json();
+    const pstack = (data.plugins ?? []).find((p) => p.name === "pstack" && p.isGlobal);
+    assert.ok(pstack, "pstack plugin not found in live GetAllPlugins response");
+
+    const dir = (pstack.path ?? "").split("/").at(-1);
+    const skillNames = (pstack.skills ?? []).map((s) => s.name);
+    const agentNames = (pstack.agents ?? []).map((a) => a?.agent?.name ?? a?.name);
+
+    assert.equal(dir, "pstack");
+    assert.equal(Boolean(pstack.disabled), false);
+    assert.equal(skillNames.length, 69);
+    assert.ok(skillNames.includes("fanout"), "expected fanout skill to be registered");
+    assert.ok(!skillNames.includes("swarm"), "pstack must not register a colliding swarm skill");
+    assert.equal(agentNames.length, 0, "pstack must register 0 custom agents");
+    assert.ok((pstack.hooksJson ?? "").length > 0, "expected hooksJson to be registered");
+  });
+});

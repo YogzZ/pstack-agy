@@ -1,0 +1,97 @@
+# AGENTS.md — Maintaining `pstack-agy`
+
+`pstack-agy` is a standalone, Antigravity-native plugin extracted from `pstack` and periodically synced against upstream [cursor/plugins/pstack](https://github.com/cursor/plugins/tree/main/pstack) (plus bundled skills from `cursor-team-kit` and `thermos`, pinned in `upstream.json`).
+
+## Hard Invariants (Never Violate)
+
+1. **Repo root vs `plugin/` separation:** Keep repository maintenance files (`AGENTS.md`, `README.md`, `upstream.json`, `tests/`) at the repo root and keep the installable Antigravity plugin bundle cleanly under `plugin/`. Never move `AGENTS.md` into `plugin/rules/AGENTS.md` (that would inject maintainer rules into every user's workspace).
+2. **Standard Antigravity plugin bundle (`plugin/`):** Keep `plugin/plugin.json` (only official top-level fields, `name: "pstack"`, 3 `suggestedPrompts`) and `plugin/hooks.json` directly at `plugin/`. Do not add `.claude-plugin/`, `.codex-plugin/`, `openai.yaml`, or other-harness files.
+3. **Never ship `plugin/agents/`:** Antigravity bills custom/plugin agents at 4x quota. Keep agent prompts (such as `plugin/skills/poteto-mode/references/agents/comment-sicko.md`) as Markdown references read by `swarm` workers.
+4. **Never reintroduce `plugin/skills/swarm`:** Upstream `skills/swarm` maps permanently to `plugin/skills/fanout` (`/fanout`), and role `swarm workers` maps to `fanout workers`, preventing collision with Antigravity's built-in `/swarm`.
+5. **No indirect `*-tools.md` layer:** Skills use Antigravity tools directly. Never restore `agy-tools.md` or multi-platform preambles.
+6. **24 KB skill ceiling:** Every `plugin/skills/*/SKILL.md` must stay at or below 24,000 bytes so Antigravity's progressive-disclosure loader never truncates it. Move bulky detail to `references/`.
+7. **Strict `protojson` hook & safe-charset model sheet:** `plugin/hooks/session-start.sh` -> `plugin/hooks/agy-context.awk` + `plugin/skills/setup-pstack/scripts/sheet.awk` must emit only `{}` or `{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}`. Accept only known roles and tokens passing `sheet_safe_model`; never echo raw rejected sheet text. Keep `session hook: off` dropping only the routing mandate while preserving valid role lines.
+
+## Antigravity Orchestration Contract
+
+Preserve this three-primitive split across all skills and playbooks:
+
+- **`swarm` (primary):** Playbook implementation (`1` worker on `workspace: "inherit"` for coupled 1–3 file tasks; `2–5` vertical slices on `share`/`branch` for independent work), cross-family panels (`arena`, `interrogate`), independent reviews (`thermos`, `no-comments`, `show-me-your-work`), and dropout-tolerant `fanout`.
+  - Every skill that invokes `swarm` must **explicitly instruct calling `swarm`** (Antigravity's activation prerequisite).
+  - Follow Antigravity's native swarm protocol: `swarm(action="title")`, board tools (`post_message`, `read_board`, `swarm_wait`) arrive one turn after first `add`, cite `#seq` instead of pasting reports, treat `@name` strictly as a wakeup doorbell (no `(cc @coordinator)`), reuse warm `waiting` workers for follow-ups while keeping independent reviews fresh, switch quota-exhausted workers in place via `swarm(action="model")`, fall back from `share` to `inherit` on disjoint files if `share` fails, land changes before `swarm(action="kill")` (including orphan helpers), and close with `[done] <summary>` (no `@`).
+  - `arena` and `interrogate` must keep the **Blind isolation rule** (write full output to private per-worker path; post only `@coordinator [done] <path>` on the shared board; never read peers).
+- **`run_workflow` (structured batch):** Same-model-tier (`inherit`, `flash_lite`, `flash`, `pro`) high-fan-out sweeps (6+ items) where structural agent isolation and strict JSON `schema` outputs help (`fanout` batch sweeps, `maintain-verification-skill` 6+ feature source wave). Never replace `swarm` in `arena`/`interrogate` with `run_workflow` (no cross-family model selection; `parallel` cancels siblings on any single failure).
+- **`invoke_subagent` (supplementary):** Built-in `browser` (UI driving), `image-generator` (`teach` diagrams), and single-pass read-only `research` (`how`, small `maintain-verification-skill` waves).
+
+## Upstream Sync Ownership Map
+
+Pinned SHAs and component paths live in `upstream.json`.
+
+- **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`.
+- **AGY-native skills & playbooks under `plugin/` (merge upstream intent selectively, preserve AGY contracts):**
+  - `skills/poteto-mode/SKILL.md`, `skills/poteto-mode/references/resume-storage.md`, and playbooks `authoring-a-skill.md`, `autonomous-run.md`, `autopilot-full.md`, `eval.md`, `session-pickup.md`, `worktree-cleanup.md`
+  - `skills/fanout/SKILL.md` (upstream `skills/swarm/SKILL.md`)
+  - `skills/arena/SKILL.md`, `skills/interrogate/SKILL.md`, `skills/setup-pstack/SKILL.md`, `skills/thermos/SKILL.md`, `skills/no-comments/SKILL.md`
+  - `skills/how/SKILL.md`, `skills/why/SKILL.md`, `skills/teach/SKILL.md`, `skills/babysit/SKILL.md`
+  - `skills/recall/SKILL.md`, `skills/reflect/SKILL.md`, `skills/show-me-your-work/SKILL.md`, `skills/automate-me/SKILL.md`
+  - `skills/create-verification-skill/SKILL.md`, `skills/maintain-verification-skill/SKILL.md`, `skills/create-formal-verification-skill/SKILL.md`, `skills/no-prose/SKILL.md`, `skills/poteto-help/SKILL.md`, `skills/poteto-help/references/recipes.md`
+  - `skills/thermo-nuclear-code-quality-review/SKILL.md` (keep the `**fanout**` skill reference)
+- **Pure methodology skills (sync directly from upstream):** All remaining skills (`principle-*`, `architect`, `blast-radius`, `bro`, `correct`, `deslop`, `figure-it-out`, `fix-ci`, `fix-merge-conflicts`, `get-pr-comments`, `in-your-own-words`, `ketchup`, `ketchup-video`, `maintain-formal-verification-skill`, `make-pr-easy-to-review`, `reframe`, `sharpen`, `statechart`, `tdd`, `technical-writing`, `thermo-nuclear-review`, `typescript-best-practices`, `unslop`, `what-did-i-get-done`). Strip Cursor-only frontmatter (`mode`, `icon`, `color`, `reminder`, `is_background`, `disable-model-invocation`) and verify zero Cursor-isms remain.
+
+## Cursor → Antigravity Translation Reference
+
+Apply these mappings whenever porting changes from `cursor/plugins`:
+
+| Upstream Cursor concept | Antigravity native equivalent |
+| --- | --- |
+| `Task` tool / `generalPurpose` / `poteto-agent` / `comment-sicko` / `thermo-nuclear-*` | `swarm(action="add", ...)` (primary) or `invoke_subagent(TypeName="research" \| "self")` (single read-only) |
+| `environment: "cloud"` / `cloud_base_branch` / `.cursor/worktrees/` | `swarm` `workspace: "share"` or `"branch"` (fallback `inherit` on disjoint files) |
+| `AskQuestion` | `ask_question` |
+| Todolist | `update_steps` (≤ 12 items, 2–6 words) + uncommitted `todo.md` |
+| `/loop` / `cloud-sleeper` | `schedule` (`DurationSeconds` / `CronExpression`) + `manage_task` |
+| `create-skill` | Antigravity built-in `agy-customizations` (`docs/skills.md`) |
+| `control-ui` / `control-cli` | Project `.agents/skills/verify/`, `invoke_subagent(TypeName="browser")`, or `run_command` |
+| `.cursor/skills/` & `~/.cursor/skills/` | `.agents/skills/` & `~/.gemini/config/skills/` |
+| `.cursor/rules/**` & `~/.cursor/rules/pstack-models.mdc` | `AGENTS.md` / `GEMINI.md` / `.agents/rules/**` & `~/.gemini/config/pstack-models.md` |
+| `agent-transcripts/` | `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (+ `transcript_full.jsonl`) |
+| `skills/swarm` & `swarm workers` | `skills/fanout` & `fanout workers` |
+| Hardcoded Cursor slugs (`claude-*`, `gpt-*`, `gemini-*`, `grok-*`, `composer-*`) & `@effort` | Default `inherit`; discover concrete models via `swarm(action="models", all=true)` in `/setup-pstack` |
+| `mcps/` | MCP tools exposed in the session |
+| `/visualize` | Mermaid diagram, rendered chart, or `invoke_subagent(TypeName="image-generator")` |
+
+## Upstream Sync Procedure
+
+1. **Fetch and diff upstream** against the pinned SHA(s) in `upstream.json`:
+   ```bash
+   tmp=$(mktemp -d)
+   git clone --filter=blob:none https://github.com/cursor/plugins "$tmp/upstream"
+   git -C "$tmp/upstream" log --oneline <pinned-sha>..HEAD -- pstack
+   git -C "$tmp/upstream" diff --stat <pinned-sha>..HEAD -- pstack
+   ```
+   Repeat for `cursor-team-kit/skills` and `thermos` when needed.
+2. **Apply pure methodology updates first:** Copy updated methodology skills into `plugin/skills/`, strip Cursor-only frontmatter keys, and check for newly introduced Cursor primitives. If upstream adds a new skill, ensure its directory name matches frontmatter `name`, add it to `plugin/skills/poteto-help/SKILL.md` if user-facing, and update the expected skill count in `tests/pstack-agy.test.mjs`.
+3. **Port changes to AGY-native skills selectively:** Inspect diffs hunk by hunk (`git -C "$tmp/upstream" diff <pinned-sha>..HEAD -- pstack/skills/<name>`) and translate behavioral/policy updates using the table above without overwriting Antigravity's `swarm`/`run_workflow`/`invoke_subagent`, blind-isolation, or `kill`/`[done]` rules.
+4. **Keep roles in sync:** If upstream adds, renames, or retires a model role, update `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/SKILL.md`, the owning skill's `## Models` section, and `tests/pstack-agy.test.mjs` together.
+5. **Update metadata:** Advance the pinned `sha` in `upstream.json`, bump `version` in `plugin/plugin.json` when cutting a release, and remove `$tmp`.
+6. **Verify and reinstall** using the gates below before committing.
+
+## Verification & Local Install Gates
+
+Run all three verification layers from the `pstack-agy` repo root before considering any change or sync done:
+
+```bash
+# Layer 1 (layout, 24 KB limit, links, Cursor/Claude denylist, hook protojson)
+# + Layer 2 (agy plugin validate --strict ./plugin)
+# + Layer 3 (live Language Server GetAllPlugins check when ANTIGRAVITY_LS_ADDRESS is set)
+node --test ./tests/pstack-agy.test.mjs
+
+# Standalone strict loader check
+agy plugin validate --strict ./plugin
+```
+
+To refresh the local Antigravity installation (`~/.gemini/config/plugins/pstack`) and re-verify Layer 3 live registration:
+
+```bash
+agy plugin uninstall pstack && agy plugin install ./plugin
+node --test ./tests/pstack-agy.test.mjs
+```

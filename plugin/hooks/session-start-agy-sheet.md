@@ -1,0 +1,1 @@
+These are the user's saved pstack model choices from `~/.gemini/config/pstack-models.md`. Pass each role's model to `swarm(action="add", model=...)` (discoverable via `swarm(action="models", all=true)`); `inherit`, `inherit-parent`, or `auto` omits `model` so the worker uses your current model. Use these lines instead of reading the protected sheet file:

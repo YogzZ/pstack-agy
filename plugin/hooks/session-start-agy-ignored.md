@@ -1,0 +1,1 @@
+The hook ignored the saved line for each role below because it was empty or contained disallowed characters outside the safe model identifier charset. Omit `model` for these roles and tell the user that their saved choice was not applied:

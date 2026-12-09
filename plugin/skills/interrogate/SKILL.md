@@ -1,0 +1,45 @@
+---
+name: interrogate
+description: "Use for \"interrogate\", \"adversarial review\", \"multi-model review\", \"challenge this\", \"stress test this code\", \"find blind spots\", or \"tear this apart\". Adversaries on distinct models try to break a change or design via Antigravity's swarm tool, and only findings proven by a run survive."
+---
+
+# Interrogate
+
+**This skill explicitly instructs you to call Antigravity's `swarm` tool** to dispatch independent adversarial reviewers on concrete models across distinct families in isolated workspaces and reclaim them afterward. (`swarm` is used over `run_workflow` because `interrogate` needs concrete cross-family model diversity and N-1 dropout tolerance; `run_workflow` only supports fixed model tiers and cancels siblings on any single failure.)
+
+Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
+
+## Frame
+
+The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State the intent with the **in-your-own-words** skill, from the user's message, the commits, and the PR description. Ask the user with `ask_question` when the intent is unclear.
+
+## Fan out (Blind Isolation Protocol)
+
+1. Pick the adversary models from the `SessionStart`-injected `interrogate reviewers` line in `~/.gemini/config/pstack-models.md`. When no override is set, call `swarm(action="models", all=true)` and pick 2 to 4 strong models spanning **at least two distinct model families**. If only one model family is available, run multiple adversaries and note that cross-family diversity was not established. Omit `model` for `inherit`, `inherit-parent`, or `auto`.
+2. Prepare isolated workspaces: name the swarm with `swarm(action="title", title="interrogate: <scope>")` and spawn each adversary in one turn via `swarm(action="add", name="adv-1", model=..., workspace="share", brief=...)` (`adv-1`..`adv-N`). If `share` is unsupported, fall back to `workspace: "inherit"` with read-only instructions and private scratch repro paths. If the scope includes uncommitted working-tree changes, save a patch file in a shared scratch path and instruct each adversary to apply it inside its own `share` workspace first so every adversary tests the exact same state.
+3. Because Antigravity's swarm board is public to all members, include this **anti-crosstalk rule** in every adversary's brief alongside the scope, intent, and adversarial prompt:
+
+> **Blind isolation rule:** Work strictly independently in your own workspace. Do NOT read, reference, validate, or react to other adversaries' board messages or findings, and do not `@mention` any peer. Write your full findings report to `<private-report-path>` (e.g. `interrogate-adv-<n>.md` in your workspace or scratch dir). When finished, post ONLY a one-line completion ping to `@coordinator [done] <report-path> (<count> findings)` — do NOT post finding details onto the shared board.
+>
+> Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own workspace. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
+
+4. End your turn to wait for all adversaries to report back (board tools appear on the next turn; use `swarm_wait(since=<last_seq_seen>)` + `read_board` afterward, and switch any quota-exhausted adversary in place via `swarm(action="model", ...)`).
+
+## Verify and cleanup
+
+1. Read each adversary's report file. Verify each finding by rerunning its exact command against the real code (copying any repro script out of the adversary's workspace before cleanup if needed). Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+2. Skip arena Phases C, D, and E. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
+3. **Reclaim every adversary and close the board:** Call `swarm(action="kill", name=...)` on every `adv-*` worker and any orphaned helpers they added once verification is complete so all temporary `share` workspaces are removed (confirm via `swarm(action="status")`). Post one closing line `[done] <summary>` with no `@` in it.
+
+## Output
+
+- **Intent**: the restatement.
+- **Reviewers**: which models ran (and whether cross-family diversity was established).
+- **Findings**: for each verified finding, the command, its output, how it breaks the intent, and the adversaries that found it. Say "no verified findings" when none survive.
+- **Dropped**: for each adversary, the count of dropped findings and why.
+
+## Models
+
+Configured via `~/.gemini/config/pstack-models.md` (run `/setup-pstack`, which discovers models via `swarm(action="models", all=true)`).
+
+- `interrogate reviewers`: `inherit` (or distinct multi-family models picked from `swarm(action="models", all=true)`)

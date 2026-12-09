@@ -1,0 +1,14 @@
+{
+  "name": "pstack",
+  "displayName": "pstack",
+  "version": "1.0.0",
+  "description": "Antigravity-native pstack: rigorous agent workflows, playbooks, principles, and multi-model orchestration powered by Antigravity's native swarm mechanism.",
+  "author": "Michael Denyer (Antigravity-native extraction)",
+  "logo": "assets/pstack-icon.png",
+  "repository": "https://github.com/michael-denyer/pstack-claude",
+  "suggestedPrompts": [
+    "Use /poteto-mode to investigate and fix the failing check with proof on the real artifact",
+    "Run /setup-pstack to discover available swarm models and configure per-role overrides",
+    "Run /interrogate on my current branch diff with adversaries from distinct model families"
+  ]
+}
