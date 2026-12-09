@@ -16,12 +16,13 @@
 
 Preserve this three-primitive split across all skills and playbooks:
 
-- **`swarm` (primary):** Playbook implementation (`1` worker on `workspace: "inherit"` for coupled 1–3 file tasks; `2–5` vertical slices on `share`/`branch` for independent work), cross-family panels (`arena`, `interrogate`), independent reviews (`thermos`, `no-comments`, `show-me-your-work`), and dropout-tolerant `fanout`.
+- **`swarm` (primary):** Playbook implementation (`native_swarm_sizing`: coordinator handles small sequential/coupled edits directly when faster than cold-starting a worker, and avoids duplicate scout waves; `1` worker on `workspace: "inherit"` for coupled 1–3 file delegated tasks; `2–5` vertical slices on `share`/`branch` for independent work), cross-family panels (`arena`, `interrogate`), independent reviews (`thermos`, `no-comments`, `show-me-your-work`), and dropout-tolerant `fanout`.
   - Every skill that invokes `swarm` must **explicitly instruct calling `swarm`** (Antigravity's activation prerequisite).
   - Follow Antigravity's native swarm protocol: `swarm(action="title")`, board tools (`post_message`, `read_board`, `swarm_wait`) arrive one turn after first `add`, cite `#seq` instead of pasting reports, treat `@name` strictly as a wakeup doorbell (no `(cc @coordinator)`), reuse warm `waiting` workers for follow-ups while keeping independent reviews fresh, switch quota-exhausted workers in place via `swarm(action="model")`, fall back from `share` to `inherit` on disjoint files if `share` fails, land changes before `swarm(action="kill")` (including orphan helpers), and close with `[done] <summary>` (no `@`).
-  - `arena` and `interrogate` must keep the **Blind isolation rule** (write full output to private per-worker path; post only `@coordinator [done] <path>` on the shared board; never read peers).
+  - **Worker tool boundary & Swarm UI integration:** `swarm` workers have core tools *minus subagents, direct messaging, plugins, and MCP servers* — route MCP-dependent sweeps (`recall`, `why`) through the coordinator or `invoke_subagent(TypeName="self")`. Multi-worker swarms may write `<appData>/brain/<cid>/.system_generated/swarm/plan.json` (`swarm_pane` Overview) and optionally add a `monitor` worker running Antigravity's built-in `swarm_monitor` skill (`schedule` with `IsDaemon: true`).
+  - `arena` and `interrogate` must keep the **Blind isolation rule** (write full output to private per-worker path; post only `@coordinator [done] <path>` on the shared board; never read peers; never put candidate/finding details into `plan.json`).
 - **`run_workflow` (structured batch):** Same-model-tier (`inherit`, `flash_lite`, `flash`, `pro`) high-fan-out sweeps (6+ items) where structural agent isolation and strict JSON `schema` outputs help (`fanout` batch sweeps, `maintain-verification-skill` 6+ feature source wave). Never replace `swarm` in `arena`/`interrogate` with `run_workflow` (no cross-family model selection; `parallel` cancels siblings on any single failure).
-- **`invoke_subagent` (supplementary):** Built-in `browser` (UI driving), `image-generator` (`teach` diagrams), and single-pass read-only `research` (`how`, small `maintain-verification-skill` waves).
+- **`invoke_subagent` (supplementary):** Built-in `browser` (UI driving), `image-generator` (`teach` diagrams, alongside `generative_ui` HTML widgets), and single-pass read-only `research` (`how`, small `maintain-verification-skill` waves) or `self` (read-only shell/MCP inspection, e.g. `why`, `recall` shared-record sweeps, and `ConversationService/ListConversations` fallback when needed).
 
 ## Upstream Sync Ownership Map
 
@@ -29,14 +30,14 @@ Pinned SHAs and component paths live in `upstream.json`.
 
 - **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`.
 - **AGY-native skills & playbooks under `plugin/` (merge upstream intent selectively, preserve AGY contracts):**
-  - `skills/poteto-mode/SKILL.md`, `skills/poteto-mode/references/resume-storage.md`, and playbooks `authoring-a-skill.md`, `autonomous-run.md`, `autopilot-full.md`, `eval.md`, `session-pickup.md`, `worktree-cleanup.md`
+  - `skills/poteto-mode/SKILL.md`, `skills/poteto-mode/references/resume-storage.md`, and playbooks `authoring-a-skill.md`, `autonomous-run.md`, `autopilot-full.md`, `bug-fix.md`, `eval.md`, `session-pickup.md`, `shipping.md`, `visual-parity.md`, `worktree-cleanup.md`
   - `skills/fanout/SKILL.md` (upstream `skills/swarm/SKILL.md`)
   - `skills/arena/SKILL.md`, `skills/interrogate/SKILL.md`, `skills/setup-pstack/SKILL.md`, `skills/thermos/SKILL.md`, `skills/no-comments/SKILL.md`
   - `skills/how/SKILL.md`, `skills/why/SKILL.md`, `skills/teach/SKILL.md`, `skills/babysit/SKILL.md`
   - `skills/recall/SKILL.md`, `skills/reflect/SKILL.md`, `skills/show-me-your-work/SKILL.md`, `skills/automate-me/SKILL.md`
-  - `skills/create-verification-skill/SKILL.md`, `skills/maintain-verification-skill/SKILL.md`, `skills/create-formal-verification-skill/SKILL.md`, `skills/no-prose/SKILL.md`, `skills/poteto-help/SKILL.md`, `skills/poteto-help/references/recipes.md`
+  - `skills/create-verification-skill/SKILL.md`, `skills/maintain-verification-skill/SKILL.md`, `skills/create-formal-verification-skill/SKILL.md`, `skills/no-prose/SKILL.md`, `skills/poteto-help/SKILL.md`, `skills/poteto-help/references/recipes.md`, `skills/poteto-help/references/prompting.md`
   - `skills/thermo-nuclear-code-quality-review/SKILL.md` (keep the `**fanout**` skill reference)
-- **Pure methodology skills (sync directly from upstream):** All remaining skills (`principle-*`, `architect`, `blast-radius`, `bro`, `correct`, `deslop`, `figure-it-out`, `fix-ci`, `fix-merge-conflicts`, `get-pr-comments`, `in-your-own-words`, `ketchup`, `ketchup-video`, `maintain-formal-verification-skill`, `make-pr-easy-to-review`, `reframe`, `sharpen`, `statechart`, `tdd`, `technical-writing`, `thermo-nuclear-review`, `typescript-best-practices`, `unslop`, `what-did-i-get-done`). Strip Cursor-only frontmatter (`mode`, `icon`, `color`, `reminder`, `is_background`, `disable-model-invocation`) and verify zero Cursor-isms remain.
+- **Pure methodology skills (sync directly from upstream):** All remaining skills (`principle-*`, `architect`, `blast-radius`, `bro`, `correct`, `deslop`, `figure-it-out`, `fix-ci`, `fix-merge-conflicts`, `get-pr-comments`, `in-your-own-words`, `ketchup`, `ketchup-video`, `maintain-formal-verification-skill`, `make-pr-easy-to-review`, `reframe`, `sharpen`, `statechart`, `tdd`, `technical-writing`, `thermo-nuclear-review`, `typescript-best-practices`, `unslop`, `what-did-i-get-done`). Strip Cursor-only frontmatter (`mode`, `color`, `reminder`, `is_background`), translate `user-invocable: false` → `disable-slash-command: true` on all 24 `principle-*` skills, preserve `disable-model-invocation: true` on the 12 explicit-only skills (`setup-pstack`, `poteto-help`, `sharpen`, `bro`, `reframe`, `in-your-own-words`, `ketchup`, `ketchup-video`, `statechart`, `no-prose`, `thermos`, `what-did-i-get-done`) — note `disable-slash-command`, `disable-model-invocation`, and `metadata: { icon, logo }` are native Antigravity skill frontmatter fields, and `disable-model-invocation: true` must never be set on `session-start-agy.md` direct-entry skills (`poteto-mode`, `tdd`, `architect`, `how`, `why`, `arena`, `interrogate`, `fanout`) — and verify zero Cursor-isms remain.
 
 ## Cursor → Antigravity Translation Reference
 
@@ -48,16 +49,17 @@ Apply these mappings whenever porting changes from `cursor/plugins`:
 | `environment: "cloud"` / `cloud_base_branch` / `.cursor/worktrees/` | `swarm` `workspace: "share"` or `"branch"` (fallback `inherit` on disjoint files) |
 | `AskQuestion` | `ask_question` |
 | Todolist | `update_steps` (≤ 12 items, 2–6 words) + uncommitted `todo.md` |
-| `/loop` / `cloud-sleeper` | `schedule` (`DurationSeconds` / `CronExpression`) + `manage_task` |
+| `/loop` / `cloud-sleeper` | `schedule` (`DurationSeconds` / `CronExpression`) + `manage_task` (or `automation` for cross-session cron; `/goal` for runtime Stop-interception) |
+| `user-invocable: false` | `disable-slash-command: true` (mandatory on all 24 `principle-*` skills; AGY ignores `user-invocable: false`) |
 | `create-skill` | Antigravity built-in `agy-customizations` (`docs/skills.md`) |
 | `control-ui` / `control-cli` | Project `.agents/skills/verify/`, `invoke_subagent(TypeName="browser")`, or `run_command` |
 | `.cursor/skills/` & `~/.cursor/skills/` | `.agents/skills/` & `~/.gemini/config/skills/` |
 | `.cursor/rules/**` & `~/.cursor/rules/pstack-models.mdc` | `AGENTS.md` / `GEMINI.md` / `.agents/rules/**` & `~/.gemini/config/pstack-models.md` |
-| `agent-transcripts/` | `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (+ `transcript_full.jsonl`) |
+| `agent-transcripts/` | `ConversationService/ListConversations` (`recall`/`session-pickup`) + `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (+ `transcript_full.jsonl`) |
 | `skills/swarm` & `swarm workers` | `skills/fanout` & `fanout workers` |
 | Hardcoded Cursor slugs (`claude-*`, `gpt-*`, `gemini-*`, `grok-*`, `composer-*`) & `@effort` | Default `inherit`; discover concrete models via `swarm(action="models", all=true)` in `/setup-pstack` |
 | `mcps/` | MCP tools exposed in the session |
-| `/visualize` | Mermaid diagram, rendered chart, or `invoke_subagent(TypeName="image-generator")` |
+| `/visualize` | Mermaid diagram, `generative_ui` HTML widget (`teach`), or `invoke_subagent(TypeName="image-generator")` |
 
 ## Upstream Sync Procedure
 

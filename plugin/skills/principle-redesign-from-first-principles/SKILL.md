@@ -1,7 +1,7 @@
 ---
 name: principle-redesign-from-first-principles
 description: "Apply when integrating a new requirement into an existing design."
-user-invocable: false
+disable-slash-command: true
 ---
 
 # Redesign From First Principles

@@ -114,7 +114,7 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
 
   test("contains zero leftover Claude-only, Cursor-only, or multi-platform references", () => {
     const forbidden =
-      /agy-tools\.md|codex-tools\.md|copilot-tools\.md|pi-tools\.md|muse-tools\.md|vibe-tools\.md|freehand-tools\.md|AskUserQuestion|AskQuestion|TaskCreate|TaskUpdate|TodoWrite|ScheduleWakeup|SendMessage|subagent_type|run_in_background|pstack:poteto-agent|pstack:comment-sicko|pstack:thermo-nuclear|CLAUDE_CONFIG_DIR|CLAUDE_PLUGIN_ROOT|plugin-dev:skill-development|\.claude\/skills|CLAUDE\.md|pstack-models\.mdc|\.cursor\/|generalPurpose|agent-transcripts|cloud_base_branch|environment:\s*"cloud"|is_background|control-ui|control-cli|create-skill/;
+      /agy-tools\.md|codex-tools\.md|copilot-tools\.md|pi-tools\.md|muse-tools\.md|vibe-tools\.md|freehand-tools\.md|AskUserQuestion|AskQuestion|TaskCreate|TaskUpdate|TodoWrite|ScheduleWakeup|SendMessage|subagent_type|run_in_background|pstack:poteto-agent|pstack:comment-sicko|pstack:thermo-nuclear|CLAUDE_CONFIG_DIR|CLAUDE_PLUGIN_ROOT|plugin-dev:skill-development|\.claude\/skills|CLAUDE\.md|pstack-models\.mdc|\.cursor\/|generalPurpose|agent-transcripts|cloud_base_branch|environment:\s*"cloud"|is_background|control-ui|control-cli|create-skill|Claude Code's|\/loop\b|user-invocable:/;
     const files = [
       ...walkFiles(skillsDir, (p) => p.endsWith(".md")),
       ...walkFiles(join(pluginRoot, "hooks"), (p) => p.endsWith(".md") || p.endsWith(".sh") || p.endsWith(".awk")),
@@ -139,6 +139,45 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
       const fm = text.slice(4, text.indexOf("\n---\n", 4));
       assert.ok(fm.includes(`name: ${d.name}`), `name mismatch in ${d.name}`);
       assert.match(fm, /^description:/m);
+    }
+  });
+
+  test("enforces Antigravity frontmatter tiering for principles, explicit-only skills, and direct-entry skills", () => {
+    const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    const principleDirs = dirs.filter((d) => d.name.startsWith("principle-"));
+    assert.equal(principleDirs.length, 24);
+    for (const d of principleDirs) {
+      const text = readFileSync(join(skillsDir, d.name, "SKILL.md"), "utf8");
+      const fm = text.slice(4, text.indexOf("\n---\n", 4));
+      assert.match(fm, /^disable-slash-command:\s*true$/m, `${d.name} must set disable-slash-command: true`);
+      assert.doesNotMatch(fm, /^disable-model-invocation:/m, `${d.name} must remain model-discoverable`);
+    }
+
+    const explicitOnly = [
+      "setup-pstack",
+      "poteto-help",
+      "sharpen",
+      "bro",
+      "reframe",
+      "in-your-own-words",
+      "ketchup",
+      "ketchup-video",
+      "statechart",
+      "no-prose",
+      "thermos",
+      "what-did-i-get-done",
+    ];
+    for (const name of explicitOnly) {
+      const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
+      const fm = text.slice(4, text.indexOf("\n---\n", 4));
+      assert.match(fm, /^disable-model-invocation:\s*true$/m, `${name} must set disable-model-invocation: true`);
+    }
+
+    for (const name of ["poteto-mode", "tdd", "architect", "how", "why", "arena", "interrogate", "fanout"]) {
+      const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
+      const fm = text.slice(4, text.indexOf("\n---\n", 4));
+      assert.doesNotMatch(fm, /^disable-model-invocation:/m, `direct-entry skill ${name} must stay model-invocable`);
+      assert.doesNotMatch(fm, /^disable-slash-command:/m, `direct-entry skill ${name} must stay slash-invocable`);
     }
   });
 
@@ -195,10 +234,15 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     }
   });
 
-  test("supplementary skills route specialized and single read-only tasks through invoke_subagent", () => {
+  test("supplementary skills route specialized and single read-only tasks through invoke_subagent and AGY-native APIs", () => {
     assert.ok(readFileSync(join(skillsDir, "how/SKILL.md"), "utf8").includes('invoke_subagent(TypeName="research"'));
     assert.ok(readFileSync(join(skillsDir, "teach/SKILL.md"), "utf8").includes('TypeName: "image-generator"'));
+    assert.ok(readFileSync(join(skillsDir, "teach/SKILL.md"), "utf8").includes("generative_ui"));
     assert.ok(readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8").includes('TypeName: "browser"'));
+    assert.ok(readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8").includes("minus subagents, direct messaging, plugins, and MCP servers"));
+    assert.ok(readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8").includes("plan.json"));
+    assert.ok(readFileSync(join(skillsDir, "recall/SKILL.md"), "utf8").includes("ConversationService/ListConversations"));
+    assert.ok(readFileSync(join(skillsDir, "poteto-mode/playbooks/session-pickup.md"), "utf8").includes("ConversationService/ListConversations"));
     assert.ok(readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8").includes('swarm(action="models", all=true)'));
   });
 });

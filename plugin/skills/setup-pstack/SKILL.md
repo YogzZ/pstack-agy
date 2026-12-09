@@ -1,6 +1,7 @@
 ---
 name: setup-pstack
 description: Discover available Antigravity swarm models and configure per-role pstack model overrides and SessionStart routing in ~/.gemini/config/pstack-models.md. Use for /setup-pstack, "configure pstack models", changing pstack's model choices, or turning the SessionStart hook on or off.
+disable-model-invocation: true
 ---
 
 # Setup pstack

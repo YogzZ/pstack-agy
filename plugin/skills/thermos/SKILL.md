@@ -1,6 +1,7 @@
 ---
 name: thermos
 description: "Launch both thermo-nuclear review passes in parallel via Antigravity's swarm tool, then synthesize their findings. Use for thermos, double thermo review, or combined bug/security and code-quality branch audits."
+disable-model-invocation: true
 ---
 
 # Thermos

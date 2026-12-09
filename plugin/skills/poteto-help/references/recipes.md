@@ -4,6 +4,7 @@ Swap in the real paths, skills, and done checks. Informal wording works.
 
 ## Understand
 
+- `/btw <quick side fact>` asks a read-only question on a forked copy of this chat while a long run keeps working, with zero context pollution.
 - `/poteto-mode read <thread>. restate the underlying issue in your own words, in plain english.`
 - `/in-your-own-words <long or messy ask>`
 - `/sharpen <the prompt you're about to send>`
@@ -25,6 +26,8 @@ Swap in the real paths, skills, and done checks. Informal wording works.
 
 ## Design and plan
 
+- `/grill-me <feature goal>` then `/poteto-mode /architect <settled scope>. answer open questions with prototypes before proceeding.`
+- `/plan /poteto-mode <task>. produce a reviewable plan first, then execute under the matching playbook.`
 - `/poteto-mode prototype a few options for <feature>. take screenshots or videos for me to compare.`
 - `/poteto-mode we need <feature>. /architect it first, and answer open questions with prototypes. let me review before proceeding.`
 - `/poteto-mode write a tutorial for how i would use <new package> first. then /teach me why it beats the current one.`
@@ -44,7 +47,7 @@ Swap in the real paths, skills, and done checks. Informal wording works.
 
 ## Away and back
 
-- `/poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. /loop until done. if you're truly stuck after a few hours, stop and write up why.`
+- `/goal /poteto-mode im going to bed. <goal> in a fresh worktree off <base>. done means <checks>. keep a decision log. don't ask me before committing. pace checks with schedule until done. if you're truly stuck after a few hours, stop and write up why.`
 - `/show-me-your-work catch me up on what you did last night.` Read its Attention section first.
 - `/ketchup` catches you up on this chat since your last message and lists every call that waits on you.
 - `/poteto-mode full autopilot on this queue. each item is independent.`

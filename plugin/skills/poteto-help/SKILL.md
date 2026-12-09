@@ -1,6 +1,7 @@
 ---
 name: poteto-help
 description: Guides users through pstack setup, /poteto-mode, and picking the skill, playbook, or principle for a task. Type /poteto-help with a question.
+disable-model-invocation: true
 ---
 
 # Poteto help
@@ -98,6 +99,20 @@ Close calls:
 - `/recall` rebuilds context across recent chats. `/ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
 - `/figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 - `/correct` starts from recurring agent mistakes and encodes fixes. `/no-prose` audits existing docs, rules, and skills top-down and deletes prose that fails blinded ablation.
+
+## Pairing with Antigravity built-in slash commands
+
+Antigravity ships built-in runtime commands that pair cleanly with `pstack` rather than competing with it:
+
+| Antigravity command | Pair or split with `pstack` |
+|---|---|
+| `/grill-me` | Run `/grill-me` first to settle ambiguous product/edge-case decisions one question at a time, then hand off to `/architect` or `/poteto-mode`. |
+| `/plan` | `/plan` produces a reviewable `Implementation Plan` artifact and Plan-Execute gates; `/poteto-mode` supplies execution playbooks, `todo.md`, principles, and verification bars. |
+| `/btw` | Ask `/btw` for quick, zero-pollution read-only side facts while a main task runs; use `/how`, `/why`, or `/teach` for deep subsystem walkthroughs or history archaeology. |
+| `/learn` | Use `/learn` to capture a single quick session correction into a rule or skill; use `/reflect` for full-transcript mining with `Accepted`/`Rejected`/`Backlog` triage and safe plugin overrides, and `/correct` to prevent repeat bugs via architecture, types, and lints. |
+| `/goal` | Pair `/goal` (runtime Stop-interception until evidence-backed completion) with `/poteto-mode`'s Autonomous run playbook (verifiable exit predicate and `show-me-your-work` decision trail). |
+| `/schedule` & `/automation` | Use `schedule` / `/schedule` for in-session timers (used by `/babysit`) and Antigravity's built-in `automation` skill for standing cross-session cron jobs (e.g., periodic `/maintain-verification-skill` audits). |
+| `/boost` & `/teamwork` | Paid-plan black-box multi-agent pipelines; use `/poteto-mode`, `/fanout`, `/arena`, and `/interrogate` for free, configurable, cross-family blind panels and transparent playbooks. |
 
 ## Playbooks and principles
 
