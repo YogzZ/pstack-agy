@@ -1,6 +1,8 @@
 # pstack for Antigravity (`pstack-agy`)
 
-An Antigravity-native extraction of [pstack](https://github.com/michael-denyer/pstack-claude): all 69 skills, playbooks, principles, and helper scripts, rebuilt directly for Antigravity's plugin loader, `SessionStart` hook, native `swarm` coordinator protocol, and `run_workflow` — with zero other-harness bloat and no indirect `*-tools.md` translation layer.
+An Antigravity-native extraction of [pstack](https://github.com/cursor/plugins/tree/main/pstack): all 69 skills, playbooks, principles, and helper scripts, rebuilt directly for Antigravity's plugin loader, `SessionStart` hook, native `swarm` coordinator protocol, and `run_workflow` — with zero other-harness bloat and no indirect `*-tools.md` translation layer.
+
+> **User Guide:** See [USAGE.md](USAGE.md) (English) or [USAGE.zh-CN.md](USAGE.zh-CN.md) (简体中文) for installation scopes (global vs. project-only), `/setup-pstack` model configuration, the 3-tier trigger model across all 69 skills, Antigravity slash-command pairing, and troubleshooting.
 
 ## Key Design Decisions
 
@@ -10,6 +12,7 @@ An Antigravity-native extraction of [pstack](https://github.com/michael-denyer/p
   - **Structured Batch (`run_workflow`):** Code-driven loops, staged pipelines, or high-fan-out same-model sweeps that benefit from structural agent isolation and strict JSON `schema` returns (e.g., homogeneous `fanout` sweeps across many files, `maintain-verification-skill` per-feature source wave). Not used for cross-family panels because `run_workflow` only supports model tiers (`inherit`, `flash_lite`, `flash`, `pro`) and cancels siblings on any single failure.
   - **Supplementary (`invoke_subagent`):** Built-in specialized subagents (`image-generator`, `browser`) and lightweight single-pass read-only codebase exploration (`research`, e.g. `how`).
 - **No `/swarm` command collision:** pstack's `skills/swarm` is renamed to `skills/fanout` (`/fanout`), positioned as a structured fan-out and race protocol over native `swarm` (and `run_workflow` for same-model structured sweeps).
+- **Tri-state visibility tiering (16 `BOTH` / 17 `ONLY_SLASH` / 36 `ONLY_MODEL`):** Uses Antigravity's native `disable-model-invocation: true` (17 slash-only commands with zero `<skills>` token overhead) and `disable-slash-command: true` (24 `principle-*` rules + 12 internal sub-skills hidden from `/` autocomplete while remaining model-discoverable).
 - **Closed-loop model configuration:** `/setup-pstack` discovers available models via `swarm(action="models", all=true)` and generates `~/.gemini/config/pstack-models.md`. The `SessionStart` hook (`hooks/session-start.sh` + `hooks/agy-context.awk` + `skills/setup-pstack/scripts/sheet.awk`) emits strict camelCase protojson (`injectSteps`) and validates known roles against a safe model-identifier charset.
 
 ## Install & Validate

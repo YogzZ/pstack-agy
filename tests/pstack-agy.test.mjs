@@ -23,6 +23,64 @@ const ALLOWED_MANIFEST_KEYS = new Set([
   "disabled",
 ]);
 
+const ONLY_MODEL_INTERNAL = [
+  "benchmark-checklist",
+  "typescript-best-practices",
+  "unslop",
+  "technical-writing",
+  "thermo-nuclear-review",
+  "thermo-nuclear-code-quality-review",
+  "fix-ci",
+  "fix-merge-conflicts",
+  "get-pr-comments",
+  "deslop",
+  "no-comments",
+  "show-me-your-work",
+];
+
+const ONLY_SLASH_SKILLS = [
+  "setup-pstack",
+  "poteto-help",
+  "sharpen",
+  "bro",
+  "reframe",
+  "in-your-own-words",
+  "ketchup",
+  "ketchup-video",
+  "statechart",
+  "no-prose",
+  "thermos",
+  "what-did-i-get-done",
+  "automate-me",
+  "create-verification-skill",
+  "maintain-verification-skill",
+  "create-formal-verification-skill",
+  "maintain-formal-verification-skill",
+];
+
+const BOTH_SKILLS = [
+  "poteto-mode",
+  "tdd",
+  "architect",
+  "how",
+  "why",
+  "arena",
+  "interrogate",
+  "fanout",
+  "teach",
+  "recall",
+  "reflect",
+  "correct",
+  "babysit",
+  "blast-radius",
+  "figure-it-out",
+  "make-pr-easy-to-review",
+];
+
+function escapeRe(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function runSessionHook(sheetContent, extraEnv = {}) {
   const dir = mkdtempSync(join(tmpdir(), "pstack-agy-test-"));
   try {
@@ -147,60 +205,9 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
     const principleNames = dirs.filter((d) => d.name.startsWith("principle-")).map((d) => d.name);
     assert.equal(principleNames.length, 24);
 
-    const onlyModel = new Set([
-      ...principleNames,
-      "benchmark-checklist",
-      "typescript-best-practices",
-      "unslop",
-      "technical-writing",
-      "thermo-nuclear-review",
-      "thermo-nuclear-code-quality-review",
-      "fix-ci",
-      "fix-merge-conflicts",
-      "get-pr-comments",
-      "deslop",
-      "no-comments",
-      "show-me-your-work",
-    ]);
-
-    const onlySlash = new Set([
-      "setup-pstack",
-      "poteto-help",
-      "sharpen",
-      "bro",
-      "reframe",
-      "in-your-own-words",
-      "ketchup",
-      "ketchup-video",
-      "statechart",
-      "no-prose",
-      "thermos",
-      "what-did-i-get-done",
-      "automate-me",
-      "create-verification-skill",
-      "maintain-verification-skill",
-      "create-formal-verification-skill",
-      "maintain-formal-verification-skill",
-    ]);
-
-    const both = new Set([
-      "poteto-mode",
-      "tdd",
-      "architect",
-      "how",
-      "why",
-      "arena",
-      "interrogate",
-      "fanout",
-      "teach",
-      "recall",
-      "reflect",
-      "correct",
-      "babysit",
-      "blast-radius",
-      "figure-it-out",
-      "make-pr-easy-to-review",
-    ]);
+    const onlyModel = new Set([...principleNames, ...ONLY_MODEL_INTERNAL]);
+    const onlySlash = new Set(ONLY_SLASH_SKILLS);
+    const both = new Set(BOTH_SKILLS);
 
     assert.equal(onlyModel.size, 36);
     assert.equal(onlySlash.size, 17);
@@ -222,6 +229,45 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
         assert.ok(both.has(d.name), `unclassified skill ${d.name}`);
         assert.doesNotMatch(fm, /^disable-model-invocation:/m, `BOTH skill ${d.name} must stay model-invocable`);
         assert.doesNotMatch(fm, /^disable-slash-command:/m, `BOTH skill ${d.name} must stay slash-invocable`);
+      }
+    }
+  });
+
+  test("USAGE.md and USAGE.zh-CN.md stay in sync with all 69 skills and never cite ONLY_MODEL skills as /commands", () => {
+    const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    const principleNames = dirs.filter((d) => d.name.startsWith("principle-")).map((d) => d.name);
+    const onlyModel = [...principleNames, ...ONLY_MODEL_INTERNAL];
+    const slashVisible = [...ONLY_SLASH_SKILLS, ...BOTH_SKILLS];
+    const allNames = dirs.map((d) => d.name);
+
+    for (const docName of ["USAGE.md", "USAGE.zh-CN.md"]) {
+      const docPath = join(repoRoot, docName);
+      assert.equal(existsSync(docPath), true, `missing ${docName}`);
+      const text = readFileSync(docPath, "utf8");
+
+      for (const name of onlyModel) {
+        const slashRe = new RegExp(`(?<![A-Za-z0-9_.-])\\/${escapeRe(name)}(?![A-Za-z0-9_-])`);
+        assert.equal(slashRe.test(text), false, `${docName} must not cite ONLY_MODEL skill as /${name}`);
+      }
+      for (const name of slashVisible) {
+        const slashRe = new RegExp(`(?<![A-Za-z0-9_.-])\\/${escapeRe(name)}(?![A-Za-z0-9_-])`);
+        assert.equal(slashRe.test(text), true, `${docName} is missing slash command /${name}`);
+      }
+      for (const name of allNames) {
+        const nameRe = new RegExp(`(\`\\/?${escapeRe(name)}\`|\\/${escapeRe(name)}(?![A-Za-z0-9_-]))`);
+        assert.equal(nameRe.test(text), true, `${docName} is missing coverage for skill ${name}`);
+      }
+    }
+
+    const linkRe = /\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g;
+    for (const docName of ["README.md", "USAGE.md", "USAGE.zh-CN.md"]) {
+      const docPath = join(repoRoot, docName);
+      const text = readFileSync(docPath, "utf8");
+      for (const m of text.matchAll(linkRe)) {
+        const target = m[1].trim();
+        if (!target || /^(?:https?:|mailto:|customization:|<)/.test(target)) continue;
+        const resolved = normalize(join(dirname(docPath), target));
+        assert.equal(existsSync(resolved), true, `broken link in ${docName}: ${target} -> ${resolved}`);
       }
     }
   });
