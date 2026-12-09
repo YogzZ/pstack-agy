@@ -1,6 +1,7 @@
 ---
 name: no-comments
 description: "Spawn the comment-sicko reviewer via Antigravity's swarm tool, fix accepted findings, and offer encodings for claimed constraints."
+disable-slash-command: true
 ---
 
 # No comments

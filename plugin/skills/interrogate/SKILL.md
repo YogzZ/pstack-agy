@@ -11,7 +11,7 @@ Adversaries try to break a change or a design. A finding survives only when a ru
 
 ## Frame
 
-The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State the intent with the **in-your-own-words** skill, from the user's message, the commits, and the PR description. Ask the user with `ask_question` when the intent is unclear.
+The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State the intent with the [**in-your-own-words**](../in-your-own-words/SKILL.md) skill, from the user's message, the commits, and the PR description. Ask the user with `ask_question` when the intent is unclear.
 
 ## Fan out (Blind Isolation Protocol)
 

@@ -142,18 +142,28 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
     }
   });
 
-  test("enforces Antigravity frontmatter tiering for principles, explicit-only skills, and direct-entry skills", () => {
+  test("enforces exhaustive Option 2 tri-state visibility tiering across all 69 skills", () => {
     const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
-    const principleDirs = dirs.filter((d) => d.name.startsWith("principle-"));
-    assert.equal(principleDirs.length, 24);
-    for (const d of principleDirs) {
-      const text = readFileSync(join(skillsDir, d.name, "SKILL.md"), "utf8");
-      const fm = text.slice(4, text.indexOf("\n---\n", 4));
-      assert.match(fm, /^disable-slash-command:\s*true$/m, `${d.name} must set disable-slash-command: true`);
-      assert.doesNotMatch(fm, /^disable-model-invocation:/m, `${d.name} must remain model-discoverable`);
-    }
+    const principleNames = dirs.filter((d) => d.name.startsWith("principle-")).map((d) => d.name);
+    assert.equal(principleNames.length, 24);
 
-    const explicitOnly = [
+    const onlyModel = new Set([
+      ...principleNames,
+      "benchmark-checklist",
+      "typescript-best-practices",
+      "unslop",
+      "technical-writing",
+      "thermo-nuclear-review",
+      "thermo-nuclear-code-quality-review",
+      "fix-ci",
+      "fix-merge-conflicts",
+      "get-pr-comments",
+      "deslop",
+      "no-comments",
+      "show-me-your-work",
+    ]);
+
+    const onlySlash = new Set([
       "setup-pstack",
       "poteto-help",
       "sharpen",
@@ -166,18 +176,53 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
       "no-prose",
       "thermos",
       "what-did-i-get-done",
-    ];
-    for (const name of explicitOnly) {
-      const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
-      const fm = text.slice(4, text.indexOf("\n---\n", 4));
-      assert.match(fm, /^disable-model-invocation:\s*true$/m, `${name} must set disable-model-invocation: true`);
-    }
+      "automate-me",
+      "create-verification-skill",
+      "maintain-verification-skill",
+      "create-formal-verification-skill",
+      "maintain-formal-verification-skill",
+    ]);
 
-    for (const name of ["poteto-mode", "tdd", "architect", "how", "why", "arena", "interrogate", "fanout"]) {
-      const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf8");
+    const both = new Set([
+      "poteto-mode",
+      "tdd",
+      "architect",
+      "how",
+      "why",
+      "arena",
+      "interrogate",
+      "fanout",
+      "teach",
+      "recall",
+      "reflect",
+      "correct",
+      "babysit",
+      "blast-radius",
+      "figure-it-out",
+      "make-pr-easy-to-review",
+    ]);
+
+    assert.equal(onlyModel.size, 36);
+    assert.equal(onlySlash.size, 17);
+    assert.equal(both.size, 16);
+    for (const n of onlyModel) assert.equal(onlySlash.has(n) || both.has(n), false, `overlap for ${n}`);
+    for (const n of onlySlash) assert.equal(both.has(n), false, `overlap for ${n}`);
+    assert.equal(onlyModel.size + onlySlash.size + both.size, dirs.length);
+
+    for (const d of dirs) {
+      const text = readFileSync(join(skillsDir, d.name, "SKILL.md"), "utf8");
       const fm = text.slice(4, text.indexOf("\n---\n", 4));
-      assert.doesNotMatch(fm, /^disable-model-invocation:/m, `direct-entry skill ${name} must stay model-invocable`);
-      assert.doesNotMatch(fm, /^disable-slash-command:/m, `direct-entry skill ${name} must stay slash-invocable`);
+      if (onlyModel.has(d.name)) {
+        assert.match(fm, /^disable-slash-command:\s*true$/m, `${d.name} must set disable-slash-command: true`);
+        assert.doesNotMatch(fm, /^disable-model-invocation:/m, `${d.name} must remain model-discoverable`);
+      } else if (onlySlash.has(d.name)) {
+        assert.match(fm, /^disable-model-invocation:\s*true$/m, `${d.name} must set disable-model-invocation: true`);
+        assert.doesNotMatch(fm, /^disable-slash-command:/m, `${d.name} must remain slash-invocable`);
+      } else {
+        assert.ok(both.has(d.name), `unclassified skill ${d.name}`);
+        assert.doesNotMatch(fm, /^disable-model-invocation:/m, `BOTH skill ${d.name} must stay model-invocable`);
+        assert.doesNotMatch(fm, /^disable-slash-command:/m, `BOTH skill ${d.name} must stay slash-invocable`);
+      }
     }
   });
 
@@ -244,6 +289,7 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     assert.ok(readFileSync(join(skillsDir, "recall/SKILL.md"), "utf8").includes("ConversationService/ListConversations"));
     assert.ok(readFileSync(join(skillsDir, "poteto-mode/playbooks/session-pickup.md"), "utf8").includes("ConversationService/ListConversations"));
     assert.ok(readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8").includes('swarm(action="models", all=true)'));
+    assert.ok(readFileSync(join(skillsDir, "interrogate/SKILL.md"), "utf8").includes("../in-your-own-words/SKILL.md"));
   });
 });
 

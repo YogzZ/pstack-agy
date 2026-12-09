@@ -1,6 +1,7 @@
 ---
 name: unslop
 description: Cut AI tells from any writing.
+disable-slash-command: true
 ---
 
 # Unslop
