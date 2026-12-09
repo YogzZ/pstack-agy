@@ -41,10 +41,11 @@ agy plugin install ./plugin
 
 `/setup-pstack` 会完成三件事：
 
-1. 调用 `swarm(action="models", all=true)` 探测你账号下可用的具体模型名称。
-2. 引导你配置 `~/.gemini/config/pstack-models.md` 中各角色的模型：
+1. 调用 `swarm(action="models", all=true)` 并运行 `setup-pstack/scripts/probe-cli-models.sh`，一次探测 Antigravity 原生模型与本地外部 CLI（当前支持 Codex CLI，预留 `claude-cli` 探测位）的可用模型及思考等级。
+2. 引导你配置 `~/.gemini/config/pstack-models.md` 中各角色的推荐模型序列与思考等级：
    - **单 worker 角色**（`feature, refactoring`、`bug-fix`、`perf-issue`、`hillclimb`、`judgment and prose`、`strongest judgment`、`fanout workers`、`thermos reviewers`、`no-comments reviewer`）默认 `inherit`（沿用当前对话模型）。
    - **多模型评审团角色**（`arena runners`、`arena cross-judge pool`、`interrogate reviewers`）支持逗号分隔的模型列表，建议跨至少两个模型家族。
+   - **可选外部 CLI 桥接（`cli bridge`）：** 当本机装有 `codex` 时，可在角色里写入 `codex:<slug>(<effort>)`（如 `codex:gpt-6.2-astra(high)`），并配合低成本的 `cli bridge` 原生模型（如 `gemini-4-hydrogen-low`）作为纯转发 `swarm` 薄壳调度。
 3. 选择是否在每次会话启动时自动路由进入 `poteto-mode`：
    - `session hook: on`（默认）：对复杂任务自动注入 `poteto-mode` 路由指令和已校验的角色模型配置。
    - `session hook: off`（或设置环境变量 `PSTACK_SESSION_HOOK=off`）：关闭自动进入 `poteto-mode`，但仍保留已保存的各角色模型覆盖。
@@ -135,7 +136,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 
 | 命令 | 功效说明 | 示例 |
 | --- | --- | --- |
-| `/setup-pstack` | 探测当前账号可用的 `swarm` 模型，交互生成 `~/.gemini/config/pstack-models.md` 与 `session hook` 开关。 | `/setup-pstack` |
+| `/setup-pstack` | 探测 Antigravity 与外部 CLI（`codex`）可用模型及思考等级，交互生成 `~/.gemini/config/pstack-models.md`。 | `/setup-pstack` |
 | `/poteto-help` | `pstack` 向导：根据场景帮你选对 skill/playbook 并给出可直接复制的 prompt（不擅自开工）。 | `/poteto-help 准备提一个高风险 PR 前该跑哪个评审？` |
 | `/sharpen` | 把模糊需求“做深而不是做大”（拆解专家做法、一手材料、独立验收标准）后重写 prompt。 | `/sharpen 全面审计我们的缓存层` |
 | `/bro` | 把上一条回复翻译成零术语的大白话。 | `/bro` |

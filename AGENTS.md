@@ -28,7 +28,7 @@ Preserve this three-primitive split across all skills and playbooks:
 
 Pinned SHAs and component paths live in `upstream.json`.
 
-- **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`.
+- **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`, `plugin/skills/setup-pstack/scripts/probe-cli-models.sh`.
 - **AGY-native skills & playbooks under `plugin/` (merge upstream intent selectively, preserve AGY contracts):**
   - `skills/poteto-mode/SKILL.md`, `skills/poteto-mode/references/resume-storage.md`, and playbooks `authoring-a-skill.md`, `autonomous-run.md`, `autopilot-full.md`, `bug-fix.md`, `eval.md`, `session-pickup.md`, `shipping.md`, `visual-parity.md`, `worktree-cleanup.md`
   - `skills/fanout/SKILL.md` (upstream `skills/swarm/SKILL.md`)

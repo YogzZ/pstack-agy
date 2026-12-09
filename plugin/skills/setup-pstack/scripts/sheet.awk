@@ -20,6 +20,7 @@ function sheet_roles(roles, panel,    n) {
   roles[++n] = "interrogate reviewers"
   roles[++n] = "thermos reviewers"
   roles[++n] = "no-comments reviewer"
+  roles[++n] = "cli bridge"
   panel["arena runners"] = 1
   panel["arena cross-judge pool"] = 1
   panel["interrogate reviewers"] = 1

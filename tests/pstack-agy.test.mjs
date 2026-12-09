@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -337,6 +337,18 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     assert.ok(readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8").includes('swarm(action="models", all=true)'));
     assert.ok(readFileSync(join(skillsDir, "interrogate/SKILL.md"), "utf8").includes("../in-your-own-words/SKILL.md"));
   });
+
+  test("setup-pstack, interrogate, and arena document cli bridge, codex: dispatch, and /tmp/pstack-codex paths", () => {
+    for (const skill of ["setup-pstack", "interrogate", "arena"]) {
+      const body = readFileSync(join(skillsDir, skill, "SKILL.md"), "utf8");
+      assert.ok(body.includes("cli bridge"), `${skill} missing cli bridge documentation`);
+      assert.ok(body.includes("codex:"), `${skill} missing codex: token documentation`);
+      assert.ok(body.includes("/tmp/pstack-codex"), `${skill} missing /tmp/pstack-codex safe path`);
+      assert.ok(body.includes('approval_policy="never"'), `${skill} missing approval_policy="never"`);
+    }
+    const setupBody = readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8");
+    assert.ok(setupBody.includes("probe-cli-models.sh"), "setup-pstack missing probe-cli-models.sh");
+  });
 });
 
 describe("Layer 1: SessionStart hook and relaxed safe-charset model validation", () => {
@@ -417,6 +429,186 @@ describe("Layer 1: SessionStart hook and relaxed safe-charset model validation",
   test("PSTACK_SESSION_HOOK=off env var suppresses mandate", () => {
     const out = runSessionHook(null, { PSTACK_SESSION_HOOK: "off" });
     assert.deepEqual(out, {});
+  });
+
+  test("accepts cli bridge and codex:<slug>(<effort>) tokens and preserves them with session hook: off", () => {
+    const sheet = [
+      "cli bridge: gemini-4-hydrogen-low",
+      "bug-fix: codex:gpt-6.2-sol",
+      "interrogate reviewers: claude-opus-5-5-medium, codex:gpt-6.2-astra(high)",
+      "arena runners: gemini-4-neon-high, claude-opus-5-5-medium, codex:gpt-6.2-astra(high)",
+    ].join("\n");
+
+    const out = runSessionHook(sheet);
+    const msg = out.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(msg.includes("cli bridge: gemini-4-hydrogen-low"));
+    assert.ok(msg.includes("bug-fix: codex:gpt-6.2-sol"));
+    assert.ok(msg.includes("interrogate reviewers: claude-opus-5-5-medium, codex:gpt-6.2-astra(high)"));
+    assert.ok(msg.includes("arena runners: gemini-4-neon-high, claude-opus-5-5-medium, codex:gpt-6.2-astra(high)"));
+    assert.ok(!msg.includes("ignored the saved line"));
+
+    const offOut = runSessionHook(`${sheet}\nsession hook: off\n`);
+    const offMsg = offOut.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(!offMsg.includes("You have pstack"));
+    assert.ok(offMsg.includes("cli bridge: gemini-4-hydrogen-low"));
+    assert.ok(offMsg.includes("interrogate reviewers: claude-opus-5-5-medium, codex:gpt-6.2-astra(high)"));
+  });
+
+  test("rejects unsafe codex: tokens without leaking raw text", () => {
+    const sheet = [
+      "cli bridge: gemini-4-hydrogen-low",
+      "bug-fix: codex:gpt-6.2-astra(high;rm)",
+      "perf-issue: codex:../etc/passwd",
+      "interrogate reviewers: codex:gpt-6.2-astra(unclosed",
+    ].join("\n");
+
+    const out = runSessionHook(sheet);
+    const msg = out.injectSteps[0].systemMessage.systemMessage;
+    assert.ok(msg.includes("cli bridge: gemini-4-hydrogen-low"));
+    assert.ok(msg.includes("ignored the saved line"));
+    for (const role of ["bug-fix", "perf-issue", "interrogate reviewers"]) {
+      assert.ok(msg.includes(`\n${role}`), `expected ignored role: ${role}`);
+    }
+    assert.ok(!msg.includes("high;rm"));
+    assert.ok(!msg.includes("/etc/passwd"));
+    assert.ok(!msg.includes("unclosed"));
+  });
+});
+
+describe("Layer 1: probe-cli-models.sh external CLI discovery", () => {
+  const probeScript = join(skillsDir, "setup-pstack/scripts/probe-cli-models.sh");
+
+  test("probe-cli-models.sh exists, is executable, parses models_cache.json without reading auth.json, and reserves claude", () => {
+    assert.equal(existsSync(probeScript), true);
+    assert.ok((statSync(probeScript).mode & 0o111) > 0, "probe-cli-models.sh must be executable");
+
+    const dir = mkdtempSync(join(tmpdir(), "pstack-probe-test-"));
+    try {
+      const binDir = join(dir, "bin");
+      const codexHome = join(dir, "codex-home");
+      spawnSync("mkdir", ["-p", binDir, codexHome]);
+
+      const mockCodex = join(binDir, "codex");
+      writeFileSync(mockCodex, "#!/bin/sh\necho 'codex-cli 0.999.0-test'\n", "utf8");
+      chmodSync(mockCodex, 0o755);
+
+      writeFileSync(
+        join(codexHome, "config.toml"),
+        'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "medium"\n[profiles.deep]\nmodel = "ignored"\n',
+        "utf8",
+      );
+      writeFileSync(
+        join(codexHome, "models_cache.json"),
+        JSON.stringify({
+          models: [
+            {
+              slug: "hidden-internal-model",
+              display_name: "Hidden",
+              visibility: "hidden",
+              priority: 0,
+              supported_reasoning_levels: [{ effort: "low" }],
+            },
+            {
+              slug: "gpt-6.2-astra",
+              display_name: "GPT-6.2-Astra",
+              description: "Most capable",
+              visibility: "list",
+              priority: 2,
+              default_reasoning_level: "low",
+              supported_reasoning_levels: [{ effort: "low" }, { effort: "high" }, { effort: "xhigh" }],
+            },
+            {
+              slug: "gpt-6.2-sol",
+              display_name: "GPT-6.2-Sol",
+              description: "Fast coding",
+              visibility: "list",
+              priority: 1,
+              default_reasoning_level: "low",
+              supported_reasoning_levels: [{ effort: "low" }, { effort: "medium" }],
+            },
+          ],
+        }),
+        "utf8",
+      );
+      const authPath = join(codexHome, "auth.json");
+      writeFileSync(authPath, '{"OPENAI_API_KEY":"SECRET_SHOULD_NEVER_BE_READ"}', "utf8");
+      chmodSync(authPath, 0o000);
+
+      const res = spawnSync("sh", [probeScript], {
+        env: {
+          ...process.env,
+          PATH: `${binDir}:${process.env.PATH}`,
+          PSTACK_CODEX_BIN: "codex",
+          PSTACK_CODEX_HOME: codexHome,
+        },
+        encoding: "utf8",
+      });
+      assert.equal(res.status, 0, `probe failed: ${res.stderr}`);
+      assert.ok(!res.stdout.includes("SECRET_SHOULD_NEVER_BE_READ"));
+      const parsed = JSON.parse(res.stdout);
+      assert.equal(parsed.backends.codex.status, "available");
+      assert.equal(parsed.backends.codex.installed, true);
+      assert.equal(parsed.backends.codex.version, "codex-cli 0.999.0-test");
+      assert.equal(parsed.backends.codex.default_model, "gpt-6.2-sol");
+      assert.equal(parsed.backends.codex.default_reasoning_effort, "medium");
+      assert.deepEqual(
+        parsed.backends.codex.models.map((m) => m.slug),
+        ["gpt-6.2-sol", "gpt-6.2-astra"],
+      );
+      assert.deepEqual(parsed.backends.codex.models[1].supported_reasoning_levels, ["low", "high", "xhigh"]);
+      assert.equal(parsed.backends.claude.status, "planned");
+      assert.equal(parsed.backends.claude.installed, false);
+    } finally {
+      try { chmodSync(join(dir, "codex-home/auth.json"), 0o600); } catch {}
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("probe-cli-models.sh falls back to config.toml when models_cache.json is absent and handles missing codex binary", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pstack-probe-fallback-"));
+    try {
+      const binDir = join(dir, "bin");
+      const codexHome = join(dir, "codex-home");
+      spawnSync("mkdir", ["-p", binDir, codexHome]);
+      const mockCodex = join(binDir, "codex");
+      writeFileSync(mockCodex, "#!/bin/sh\necho 'codex-cli 0.999.0-fallback'\n", "utf8");
+      chmodSync(mockCodex, 0o755);
+      writeFileSync(join(codexHome, "config.toml"), 'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "high"\n', "utf8");
+
+      const resFallback = spawnSync("sh", [probeScript], {
+        env: {
+          ...process.env,
+          PATH: `${binDir}:${process.env.PATH}`,
+          PSTACK_CODEX_BIN: "codex",
+          PSTACK_CODEX_HOME: codexHome,
+        },
+        encoding: "utf8",
+      });
+      assert.equal(resFallback.status, 0);
+      const parsedFallback = JSON.parse(resFallback.stdout);
+      assert.equal(parsedFallback.backends.codex.status, "available");
+      assert.equal(parsedFallback.backends.codex.source, "config_fallback");
+      assert.equal(parsedFallback.backends.codex.models.length, 1);
+      assert.equal(parsedFallback.backends.codex.models[0].slug, "gpt-6.2-sol");
+      assert.equal(parsedFallback.backends.codex.models[0].default_reasoning_level, "high");
+
+      const resMissing = spawnSync("sh", [probeScript], {
+        env: {
+          ...process.env,
+          PSTACK_CODEX_BIN: "nonexistent-codex-binary-test",
+          PSTACK_CODEX_HOME: codexHome,
+        },
+        encoding: "utf8",
+      });
+      assert.equal(resMissing.status, 0);
+      const parsedMissing = JSON.parse(resMissing.stdout);
+      assert.equal(parsedMissing.backends.codex.status, "unavailable");
+      assert.equal(parsedMissing.backends.codex.installed, false);
+      assert.deepEqual(parsedMissing.backends.codex.models, []);
+      assert.equal(parsedMissing.backends.claude.status, "planned");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

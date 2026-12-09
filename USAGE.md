@@ -41,10 +41,11 @@ After installing and enabling the plugin, **start a new session** so the `Sessio
 
 `/setup-pstack` will:
 
-1. Call `swarm(action="models", all=true)` to discover concrete model names available on your account.
+1. Call `swarm(action="models", all=true)` and run `setup-pstack/scripts/probe-cli-models.sh` to discover concrete models and reasoning effort levels across Antigravity and local external CLIs (Codex CLI live; `claude-cli` reserved as `planned`).
 2. Walk you through assigning per-role models in `~/.gemini/config/pstack-models.md`:
    - **Single-worker roles** (`feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `strongest judgment`, `fanout workers`, `thermos reviewers`, `no-comments reviewer`) default to `inherit` (your active session model).
    - **Multi-model panel roles** (`arena runners`, `arena cross-judge pool`, `interrogate reviewers`) accept comma-separated model lists—ideally spanning at least two distinct model families.
+   - **Optional external CLI bridge (`cli bridge`):** When `codex` is installed, you can include `codex:<slug>(<effort>)` tokens (for example, `codex:gpt-6.2-astra(high)`) and pair them with a cheap `cli bridge` native model (such as `gemini-4-hydrogen-low`) that acts as a pure-forwarder `swarm` wrapper.
 3. Let you choose whether `SessionStart` auto-routes non-trivial work into `poteto-mode`:
    - `session hook: on` (default): injects the `poteto-mode` routing mandate and checked role lines.
    - `session hook: off` (or env var `PSTACK_SESSION_HOOK=off`): disables automatic `poteto-mode` routing while keeping saved per-role model overrides.
@@ -133,7 +134,7 @@ All 17 set `disable-model-invocation: true`: they consume **zero `<skills>` toke
 
 | Command | Purpose | Example |
 | --- | --- | --- |
-| `/setup-pstack` | Discover live `swarm` models, configure `~/.gemini/config/pstack-models.md`, and toggle `session hook`. | `/setup-pstack` |
+| `/setup-pstack` | Discover Antigravity `swarm` + external CLI (`codex`) models/efforts, configure `~/.gemini/config/pstack-models.md`, and toggle `session hook`. | `/setup-pstack` |
 | `/poteto-help` | Interactive guide to pick the right skill, playbook, or prompt without starting execution. | `/poteto-help Which skill should I use before opening a risky PR?` |
 | `/sharpen` | Deepen a vague request (expert method, rawest sources, independent proof) and rewrite your prompt. | `/sharpen Audit our caching layer` |
 | `/bro` | Restate the previous reply in plain, jargon-free language. | `/bro` |
