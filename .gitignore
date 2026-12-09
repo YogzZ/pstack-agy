@@ -1,0 +1,27 @@
+# Dependencies & JS/TS tooling
+node_modules/
+*.tsbuildinfo
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local agent / pstack working artifacts
+todo.md
+decisions.tsv
+decision.tsv
+.audit/
+
+# Statechart local build/tool caches (do NOT ignore *.out/*.exit/*.dot — used as test fixtures)
+*.class
+.lake/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
