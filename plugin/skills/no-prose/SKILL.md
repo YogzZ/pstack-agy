@@ -27,7 +27,7 @@ If zero prose survives Step 2, or if you are reviewing a single short file whose
 
 ## 3. Run a blinded ablation eval on surviving prose
 
-Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the **poteto-mode** skill for blinding and grading hygiene whenever surviving prose remains to justify.
+Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the **poteto-mode** skill for blinding and grading hygiene whenever surviving prose remains to justify. This step explicitly instructs you to call Antigravity's `swarm` tool to run isolated blinded replicates and cross-vendor judging, reclaiming every worker with `swarm(action="kill", ...)` afterward.
 
 1. Pick 1 or 2 representative real tasks from the repository, each with an objective rubric and automated stress or probe tests.
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
@@ -35,7 +35,7 @@ Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the **poteto-mod
    - Condition A has the full current instructions and skills.
    - Condition B has domain-only instructions.
    - Condition C has minimal root instructions only, with zero skills and zero extra docs.
-4. Audit every run's raw transcript for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
+4. Audit every run's raw transcript (`<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`) for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
 5. Grade blinded diffs and built artifacts only. Strip branch names, commit SHAs, and agent notes before grading. Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.
 
 ## 4. Report, prune by the rule, and encode failures

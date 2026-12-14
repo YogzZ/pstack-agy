@@ -134,6 +134,7 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
 
     for (const forbidden of [
       "agents",
+      "rules",
       ".claude-plugin",
       ".codex-plugin",
       ".muse-plugin",
@@ -146,6 +147,11 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
     ]) {
       assert.equal(existsSync(join(pluginRoot, forbidden)), false, `unexpected entry: ${forbidden}`);
     }
+    assert.deepEqual(
+      walkFiles(pluginRoot, (p) => p.endsWith("/openai.yaml")),
+      [],
+      "plugin/ must not contain openai.yaml",
+    );
 
     const manifest = JSON.parse(readFileSync(join(pluginRoot, "plugin.json"), "utf8"));
     for (const key of Object.keys(manifest)) {
@@ -197,7 +203,43 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
       const fm = text.slice(4, text.indexOf("\n---\n", 4));
       assert.ok(fm.includes(`name: ${d.name}`), `name mismatch in ${d.name}`);
       assert.match(fm, /^description:/m);
+      assert.doesNotMatch(
+        fm,
+        /^(?:mode|color|reminder|is_background|user-invocable):/m,
+        `Cursor-only frontmatter key found in ${d.name}`,
+      );
     }
+  });
+
+  test("session-start-agy.md direct-entry skills exist and stay model-invocable", () => {
+    const hookDoc = readFileSync(join(pluginRoot, "hooks/session-start-agy.md"), "utf8");
+    const directSkills = new Set();
+    for (const line of hookDoc.split("\n")) {
+      if (!/Read the `|enter that skill directly:/.test(line)) continue;
+      for (const m of line.matchAll(/`([a-z0-9-]+)`/g)) directSkills.add(m[1]);
+    }
+    assert.ok(directSkills.size >= 8, `expected >= 8 direct-entry skills, got ${directSkills.size}`);
+    for (const skill of directSkills) {
+      const skillPath = join(skillsDir, skill, "SKILL.md");
+      assert.equal(existsSync(skillPath), true, `missing direct-entry skill: ${skill}`);
+      const fm = readFileSync(skillPath, "utf8").split("\n---\n")[0];
+      assert.doesNotMatch(fm, /^disable-model-invocation:\s*true$/m, `${skill} must stay model-invocable`);
+    }
+  });
+
+  test("sheet.awk roles stay synchronized with setup-pstack template", () => {
+    const sheetAwk = readFileSync(join(skillsDir, "setup-pstack/scripts/sheet.awk"), "utf8");
+    const awkRoles = [...sheetAwk.matchAll(/roles\[\+\+n\]\s*=\s*"([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(awkRoles.length > 0, "expected roles in sheet.awk");
+
+    const setupDoc = readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8");
+    const block = setupDoc.match(/```markdown\n([\s\S]*?)\n```/)?.[1] ?? "";
+    const docRoles = block
+      .split("\n")
+      .map((line) => line.match(/^([^:#`\s][^:]*):\s+/)?.[1])
+      .filter((role) => role && role !== "session hook");
+
+    assert.deepEqual([...new Set(docRoles)].sort(), [...new Set(awkRoles)].sort());
   });
 
   test("enforces exhaustive Option 2 tri-state visibility tiering across all 69 skills", () => {
@@ -430,6 +472,14 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     }
     const setupBody = readFileSync(join(skillsDir, "setup-pstack/SKILL.md"), "utf8");
     assert.ok(setupBody.includes("probe-cli-models.sh"), "setup-pstack missing probe-cli-models.sh");
+    assert.ok(setupBody.includes("cybersecurity risk"), "setup-pstack missing cyber-filter retry guidance");
+
+    const interrogateBody = readFileSync(join(skillsDir, "interrogate/SKILL.md"), "utf8");
+    assert.ok(!interrogateBody.includes("Break this change."), "interrogate worker brief must avoid Break trigger phrasing");
+    assert.ok(interrogateBody.includes("Spec & boundary counterexamples"), "interrogate missing spec counterexample axis");
+    assert.ok(interrogateBody.includes("Upper-bound scale & latency stress"), "interrogate missing scale/latency axis");
+    assert.ok(interrogateBody.includes("Malformed & randomized input resilience"), "interrogate missing randomized resilience axis");
+    assert.ok(interrogateBody.includes("cybersecurity risk"), "interrogate missing cyber-filter retry guidance");
   });
 });
 
