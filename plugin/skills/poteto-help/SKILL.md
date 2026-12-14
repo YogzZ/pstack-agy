@@ -69,19 +69,19 @@ The default answer is `/poteto-mode`, which runs most of the others when its ste
 | Run parallel checks over slices, or race workers via Antigravity's native `swarm` tool | [`/fanout`](../fanout/SKILL.md) |
 | Have different models review a diff and try to break it with proven runs | [`/interrogate`](../interrogate/SKILL.md) |
 | Fix a bug test-first when a cheap local test exists | [`/tdd`](../tdd/SKILL.md) |
-| Apply TypeScript rules to `.ts` or `.tsx` work | [`/typescript-best-practices`](../typescript-best-practices/SKILL.md) |
-| Strip comments before review, using an independent reviewer | [`/no-comments`](../no-comments/SKILL.md) |
-| Clean AI tells out of prose | [`/unslop`](../unslop/SKILL.md) |
-| Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`/technical-writing`](../technical-writing/SKILL.md) |
+| Apply TypeScript rules to `.ts` or `.tsx` work | [`typescript-best-practices`](../typescript-best-practices/SKILL.md) |
+| Strip comments before review, using an independent reviewer | [`no-comments`](../no-comments/SKILL.md) |
+| Clean AI tells out of prose | [`unslop`](../unslop/SKILL.md) |
+| Write docs, an RFC, a README, a PR description, or a commit message to a standard | [`technical-writing`](../technical-writing/SKILL.md) |
 | Hear the last reply again in plain words | [`/bro`](../bro/SKILL.md) |
 | Give agents a scripted way to drive the app and prove behavior | [`/create-verification-skill`](../create-verification-skill/SKILL.md) |
 | Bring a verification skill and its feature map back in line with the app | [`/maintain-verification-skill`](../maintain-verification-skill/SKILL.md) |
 | Formally verify a race, invariant, or other property that tests rarely reach | [`/create-formal-verification-skill`](../create-formal-verification-skill/SKILL.md) |
 | Bring a formal verification back in line after covered code changed | [`/maintain-formal-verification-skill`](../maintain-formal-verification-skill/SKILL.md) |
 | Show a TLA+ model or a Lean 4 proof as Mermaid charts | [`/statechart`](../statechart/SKILL.md) |
-| Vet a performance number before reporting or acting on it | [`/benchmark-checklist`](../benchmark-checklist/SKILL.md) |
+| Vet a performance number before reporting or acting on it | [`benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/figure-it-out`](../figure-it-out/SKILL.md) |
-| Keep a decision log during a run, and cross-model review it afterward | [`/show-me-your-work`](../show-me-your-work/SKILL.md) |
+| Keep a decision log during a run, and cross-model review it afterward | [`show-me-your-work`](../show-me-your-work/SKILL.md) |
 | Discover available `swarm` models and configure per-role overrides | [`/setup-pstack`](../setup-pstack/SKILL.md) |
 | Turn their own working habits into a personal mode skill | [`/automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`/reflect`](../reflect/SKILL.md) |
@@ -89,7 +89,7 @@ The default answer is `/poteto-mode`, which runs most of the others when its ste
 | Audit agent-facing prose, replace enforceable rules with checks, and prune by blinded ablation | [`/no-prose`](../no-prose/SKILL.md) |
 | Find their way around pstack | `/poteto-help` |
 
-If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
+If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below. Rows listed without a leading `/` are `ONLY_MODEL` skills (`disable-slash-command: true`): workflows invoke them automatically, or users can trigger them by bare name in prose.
 
 Close calls:
 
@@ -111,7 +111,7 @@ Antigravity ships built-in runtime commands that pair cleanly with `pstack` rath
 | `/btw` | Ask `/btw` for quick, zero-pollution read-only side facts while a main task runs; use `/how`, `/why`, or `/teach` for deep subsystem walkthroughs or history archaeology. |
 | `/learn` | Use `/learn` to capture a single quick session correction into a rule or skill; use `/reflect` for full-transcript mining with `Accepted`/`Rejected`/`Backlog` triage and safe plugin overrides, and `/correct` to prevent repeat bugs via architecture, types, and lints. |
 | `/goal` | Pair `/goal` (runtime Stop-interception until evidence-backed completion) with `/poteto-mode`'s Autonomous run playbook (verifiable exit predicate and `show-me-your-work` decision trail). |
-| `/schedule` & `/automation` | Use `schedule` / `/schedule` for in-session timers (used by `/babysit`) and Antigravity's built-in `automation` skill for standing cross-session cron jobs (e.g., periodic `/maintain-verification-skill` audits). |
+| `/schedule` & `/automation` | Use `schedule` / `/schedule` for in-session timers (used by `/babysit`) and Antigravity's built-in `automation` skill for standing cross-session cron jobs (supports `--reuse-conversation` for stateful recurring `/maintain-verification-skill` audits and delivery verification). |
 | `/boost` & `/teamwork` | Paid-plan black-box multi-agent pipelines; use `/poteto-mode`, `/fanout`, `/arena`, and `/interrogate` for free, configurable, cross-family blind panels and transparent playbooks. |
 
 ## Playbooks and principles

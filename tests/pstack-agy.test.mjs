@@ -284,6 +284,69 @@ describe("Layer 1: pstack-agy plugin layout and customization spec", () => {
       }
     }
   });
+
+  test("upstream.json records valid component versions/SHAs and Antigravity alignment provenance", () => {
+    const upstreamPath = join(repoRoot, "upstream.json");
+    assert.equal(existsSync(upstreamPath), true, "missing upstream.json");
+    const upstream = JSON.parse(readFileSync(upstreamPath, "utf8"));
+
+    for (const key of ["pstack", "cursor-team-kit", "thermos"]) {
+      const comp = upstream.components?.[key];
+      assert.ok(comp, `missing components.${key} in upstream.json`);
+      assert.equal(typeof comp.version, "string");
+      assert.ok(comp.version.trim().length > 0, `empty components.${key}.version`);
+      assert.match(comp.sha, /^[0-9a-f]{40}$/, `invalid 40-char hex sha for components.${key}`);
+    }
+
+    const aligned = upstream.antigravity?.aligned;
+    assert.ok(aligned, "missing antigravity.aligned in upstream.json");
+    for (const field of ["hubVersion", "cliVersion", "builtinChecksum", "alignedDate"]) {
+      assert.equal(typeof aligned[field], "string");
+      assert.ok(aligned[field].trim().length > 0, `empty antigravity.aligned.${field}`);
+    }
+    const prev = aligned.previousBaseline;
+    assert.ok(prev, "missing antigravity.aligned.previousBaseline in upstream.json");
+    for (const field of ["hubVersion", "alignedDate", "alignedCommit"]) {
+      assert.equal(typeof prev[field], "string");
+      assert.ok(prev[field].trim().length > 0, `empty antigravity.aligned.previousBaseline.${field}`);
+    }
+
+    const latest = upstream.antigravity?.latestChecked;
+    assert.ok(latest, "missing antigravity.latestChecked in upstream.json");
+    for (const field of ["hubVersion", "cliVersion", "builtinChecksum", "checkedDate"]) {
+      assert.equal(typeof latest[field], "string");
+      assert.ok(latest[field].trim().length > 0, `empty antigravity.latestChecked.${field}`);
+    }
+  });
+
+  test("plugin markdown files never cite ONLY_MODEL skills as /slash commands", () => {
+    const dirs = readdirSync(skillsDir, { withFileTypes: true }).filter((d) => d.isDirectory());
+    const principleNames = dirs.filter((d) => d.name.startsWith("principle-")).map((d) => d.name);
+    const onlyModel = [...principleNames, ...ONLY_MODEL_INTERNAL];
+    const mdFiles = [
+      ...walkFiles(skillsDir, (p) => p.endsWith(".md")),
+      ...walkFiles(join(pluginRoot, "hooks"), (p) => p.endsWith(".md")),
+    ];
+    for (const mdFile of mdFiles) {
+      const text = readFileSync(mdFile, "utf8");
+      for (const name of onlyModel) {
+        const slashRe = new RegExp(`(?<![A-Za-z0-9_.-])\\/${escapeRe(name)}(?![A-Za-z0-9_-])`);
+        assert.equal(slashRe.test(text), false, `${mdFile} must not cite ONLY_MODEL skill as /${name}`);
+      }
+    }
+  });
+
+  test("statechart Lean scripts guard Object.prototype lookups (#749) and kill process groups on abort (#744)", () => {
+    const irText = readFileSync(join(skillsDir, "statechart/scripts/lean/ir.ts"), "utf8");
+    const tcText = readFileSync(join(skillsDir, "statechart/scripts/lean/toolchain.ts"), "utf8");
+    const runText = readFileSync(join(skillsDir, "statechart/scripts/lean/run.ts"), "utf8");
+    assert.ok(irText.includes("Object.hasOwn(STANDARD_CASE_TAGS"), "ir.ts must guard STANDARD_CASE_TAGS with Object.hasOwn");
+    assert.ok(tcText.includes("Object.hasOwn(SUPPORTED_RELEASES"), "toolchain.ts must guard SUPPORTED_RELEASES with Object.hasOwn");
+    assert.ok(!tcText.includes("!(version in SUPPORTED_RELEASES)"), "toolchain.ts must not use `in` on SUPPORTED_RELEASES");
+    assert.ok(runText.includes("killGroup(child.pid)"), "run.ts must kill child process group via killGroup");
+    assert.ok(runText.includes("detached: ownGroup"), "run.ts must detach posix child process group when signal is set");
+    assert.equal(existsSync(join(skillsDir, "statechart/scripts/test/lean-case-tag-port.test.ts")), true);
+  });
 });
 
 describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", () => {
@@ -302,18 +365,37 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     }
   });
 
-  test("poteto-mode and fanout encode official sizing, #seq citations, warm reuse, quota switch, and run_workflow split", () => {
+  test("poteto-mode, fanout, playbooks, and USAGE docs align with Antigravity 2.40.0 capabilities", () => {
     const poteto = readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8");
     assert.ok(poteto.includes("1` worker") && poteto.includes("2–5` vertical slices"));
     assert.ok(poteto.includes("#seq"));
     assert.ok(poteto.includes("swarm_wait"));
     assert.ok(poteto.includes('swarm(action="model"'));
     assert.ok(poteto.includes("run_workflow"));
+    assert.ok(poteto.includes('fork: "<member>"'));
+    assert.ok(poteto.includes("[checkpoint]"));
+    assert.ok(poteto.includes("open_board"));
+    assert.ok(poteto.includes('swarm(action="channel"'));
+    assert.ok(poteto.includes("trajectory("));
 
     const fanout = readFileSync(join(skillsDir, "fanout/SKILL.md"), "utf8");
     assert.ok(fanout.includes("run_workflow"));
     assert.ok(fanout.includes("#seq"));
     assert.ok(fanout.includes("warm `waiting`"));
+    assert.ok(fanout.includes('fork: "<member>"'));
+    assert.ok(fanout.includes('swarm(action="channel"'));
+    assert.ok(fanout.includes("open_board"));
+    assert.ok(fanout.includes("trajectory("));
+
+    const autoRun = readFileSync(join(skillsDir, "poteto-mode/playbooks/autonomous-run.md"), "utf8");
+    assert.ok(autoRun.includes("--reuse-conversation"));
+
+    for (const docName of ["USAGE.md", "USAGE.zh-CN.md"]) {
+      const doc = readFileSync(join(repoRoot, docName), "utf8");
+      for (const token of ["fork", "[checkpoint]", "open_board", "channel", "trajectory(", "--reuse-conversation"]) {
+        assert.ok(doc.includes(token), `${docName} missing Antigravity 2.40.0 token: ${token}`);
+      }
+    }
   });
 
   test("arena and interrogate enforce blind isolation and explain why swarm beats run_workflow for panels", () => {

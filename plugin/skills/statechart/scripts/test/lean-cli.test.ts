@@ -257,34 +257,64 @@ test("extractFacts AbortSignal kills spawned child process", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-lean-abort-"));
   const prevCmd = process.env.STATECHART_LEAN_EXTRACT_CMD;
   const prevReplay = process.env.STATECHART_LEAN_REPLAY;
+  let pid: number | undefined;
+  let grandchildPid: number | undefined;
   try {
     const leanPath = path.join(tmp, "Slow.lean");
     fs.writeFileSync(leanPath, "theorem t : True := trivial\n");
     const marker = path.join(tmp, "pid");
+    const markerTmp = `${marker}.tmp`;
+    const grandchildMarker = path.join(tmp, "grandchild.pid");
+    const grandchildMarkerTmp = `${grandchildMarker}.tmp`;
+    const fakeGrandchild = path.join(tmp, "slow-grandchild.mjs");
+    fs.writeFileSync(
+      fakeGrandchild,
+      `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(grandchildMarkerTmp)}, String(process.pid));\nfs.renameSync(${JSON.stringify(grandchildMarkerTmp)}, ${JSON.stringify(grandchildMarker)});\nsetTimeout(() => process.exit(1), 60_000);\n`,
+    );
     const fakeExtractor = path.join(tmp, "slow.mjs");
     fs.writeFileSync(
       fakeExtractor,
-      `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(marker)}, String(process.pid));\nsetInterval(() => {}, 1000);\n`,
+      `import { spawn } from "node:child_process";\nimport fs from "node:fs";\nspawn(process.execPath, [${JSON.stringify(fakeGrandchild)}], { stdio: ["ignore", "inherit", "inherit"] });\nfs.writeFileSync(${JSON.stringify(markerTmp)}, String(process.pid));\nfs.renameSync(${JSON.stringify(markerTmp)}, ${JSON.stringify(marker)});\nsetTimeout(() => process.exit(1), 60_000);\n`,
     );
     process.env.STATECHART_LEAN_EXTRACT_CMD = fakeExtractor;
     delete process.env.STATECHART_LEAN_REPLAY;
 
     const ac = new AbortController();
     const pending = extractFacts({ file: leanPath, theorem: "t", signal: ac.signal });
-    for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await sleep(50);
+    pending.catch(() => {});
+    for (let i = 0; i < 100 && (!fs.existsSync(marker) || !fs.existsSync(grandchildMarker)); i++)
+      await sleep(50);
     assert.ok(fs.existsSync(marker), "child did not start");
-    const pid = Number(read(marker).trim());
+    assert.ok(fs.existsSync(grandchildMarker), "grandchild did not start");
+    pid = Number(read(marker).trim());
+    grandchildPid = Number(read(grandchildMarker).trim());
     ac.abort();
     await assert.rejects(pending);
 
-    let alive = true;
-    try {
-      process.kill(pid, 0);
-    } catch {
-      alive = false;
+    for (const [label, targetPid] of [
+      ["child", pid],
+      ["grandchild", grandchildPid],
+    ] as const) {
+      let alive = true;
+      for (let i = 0; i < 40; i++) {
+        try {
+          process.kill(targetPid, 0);
+        } catch {
+          alive = false;
+          break;
+        }
+        await sleep(50);
+      }
+      assert.equal(alive, false, `aborted ${label} survived`);
     }
-    assert.equal(alive, false, "aborted child survived");
   } finally {
+    for (const targetPid of [pid, grandchildPid]) {
+      if (targetPid !== undefined) {
+        try {
+          process.kill(targetPid, "SIGKILL");
+        } catch {}
+      }
+    }
     if (prevCmd === undefined) delete process.env.STATECHART_LEAN_EXTRACT_CMD;
     else process.env.STATECHART_LEAN_EXTRACT_CMD = prevCmd;
     if (prevReplay === undefined) delete process.env.STATECHART_LEAN_REPLAY;

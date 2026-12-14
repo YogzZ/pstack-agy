@@ -3,7 +3,10 @@
   "components": {
     "pstack": {
       "upstreamPath": "pstack",
+      "version": "0.15.51",
       "sha": "b87eb865a58305cf57ce461ee02dec56ce4166bd",
+      "lastComponentSha": "aa9d1dfec8",
+      "lastComponentDate": "2026-12-04",
       "exclude": [
         ".cursor-plugin/",
         ".gitignore",
@@ -23,6 +26,7 @@
     },
     "cursor-team-kit": {
       "upstreamPath": "cursor-team-kit/skills",
+      "version": "1.2.0",
       "sha": "e46364b8be46000b7df0f260550cd712afbb8d36",
       "include": [
         "deslop/",
@@ -35,6 +39,7 @@
     },
     "thermos": {
       "upstreamPath": "thermos",
+      "version": "1.0.0",
       "sha": "118e73b0e196e4d49d5aade7ce6dd8985a621f68",
       "exclude": [
         ".cursor-plugin/",
@@ -44,6 +49,27 @@
         "agents/",
         "assets/"
       ]
+    }
+  },
+  "antigravity": {
+    "aligned": {
+      "hubVersion": "2.40.0",
+      "cliVersion": "1.5.30",
+      "builtinChecksum": "5836de107caea933bb157c494ece2c66bd51dc9c319a4930f5bbb7e915f57d02",
+      "alignedDate": "2026-12-14",
+      "previousBaseline": {
+        "hubVersion": "2.39.0",
+        "alignedDate": "2026-12-09",
+        "alignedCommit": "1938c6b10f55909fe43fb4d4ea7413415cc7a23c"
+      },
+      "note": "Aligned against Antigravity 2.40.0 / CLI 1.5.30 builtin skills (Dec 14 10:46)"
+    },
+    "latestChecked": {
+      "hubVersion": "2.40.0",
+      "cliVersion": "1.5.30",
+      "builtinChecksum": "5836de107caea933bb157c494ece2c66bd51dc9c319a4930f5bbb7e915f57d02",
+      "contribChecksum": "f60cbedd453502d7324e2f5832e7ea010b30d021a75b2f13989f2a125c06dccd",
+      "checkedDate": "2026-12-14"
     }
   }
 }

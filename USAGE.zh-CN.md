@@ -27,7 +27,8 @@ agy plugin install ./plugin
 如果只想在单个仓库启用 `pstack`，**不要**运行 `agy plugin install`，请使用项目级发现机制：
 
 - **直接放入项目目录：** 将 `plugin/` 内容放到仓库根目录的 `.agents/plugins/pstack/` 下（确保 `plugin.json` 直接位于该目录内）。
-- **通过 `.agents/plugins.json` 注册：** 在仓库根目录创建 `.agents/plugins.json`，在 `entries` 中列出包含 `pstack` 子目录的父路径（Antigravity 会向下一层扫描含 `plugin.json` 的目录）。
+- **通过 `.agents/plugins.json` 注册：** 在仓库根目录创建 `.agents/plugins.json`，在 `entries` 中列出包含 `pstack` 子目录的父路径（Antigravity 会向下一层扫描含 `plugin.json` 的目录；`.agents/plugins.json` 与 `.agents/skills.json` 也支持 `inherits`、`include_only` 与 `exclude`）。
+- **用户全局跨工具技能目录：** 除 `~/.gemini/config/skills/` 外，Antigravity 还会自动发现 `~/.agents/skills/` 下的用户全局技能（同名时以 `~/.gemini/config/` 优先）。
 
 ---
 
@@ -98,7 +99,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | `/btw` | 主任务在后台跑时，基于当前会话历史**叉出只读分支**回答顺手一问，不污染主对话；系统级深挖和历史考古用 `/how`、`/why`、`/teach`。 | `/btw 刚才说的 hook 超时是在哪个配置文件里控制的？` |
 | `/learn` | 把当前会话里刚纠正过的一条规范快速沉淀为规则或 skill；需要读完整 `transcript.jsonl` 做全盘复盘用 `/reflect`，需要用架构/类型/Lint 根治重复犯错用 `/correct`。 | `/learn 在本仓库运行 vitest 时必须带 --pool=forks` |
 | `/goal` | 运行时底层拦截提前结束（未给出证据映射完成前强制续跑）；配合 `/poteto-mode`（`Autonomous run` playbook）提供可核查谓词和决策日志。 | `/goal /poteto-mode 修复 tests/api/ 下所有失败的集成测试，每轮记录决策轨迹` |
-| `/schedule` 与 `/automation` | `schedule` / `/schedule` 负责**当前会话内**定时轮询（`/babysit` 已内置）；`/automation` 创建**跨会话常驻** cron 任务（适合定时巡检验证技能）。 | `/automation 每周一上午 9 点对该仓库执行一次 /maintain-verification-skill` |
+| `/schedule` 与 `/automation` | `schedule` / `/schedule` 负责**当前会话内**定时轮询（`/babysit` 已内置）；`/automation` 创建**跨会话常驻** cron 任务（支持 `--reuse-conversation` 复用同一会话进行跨周期巡检对比，并校验真实交付结果）。 | `/automation 每周一上午 9 点对该仓库执行一次 /maintain-verification-skill` |
 | `/boost` 与 `/teamwork` | 官方付费版的黑盒多代理推理流水线；`/poteto-mode`、`/fanout`、`/arena`、`/interrogate` 免费可用，支持自定义 `pstack-models.md` 模型角色与跨家族盲评。 | `/interrogate 用两个不同模型家族的评审员对抗审查当前分支 diff` |
 
 ---
@@ -215,11 +216,12 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 `pstack-agy` 完全基于 Antigravity 三大原生编排原语运行，不附带 `plugin/agents/`（避免触发自定义子代理的 4 倍配额计费）：
 
 1. **`swarm`（主力编排 — `swarm`、`post_message`、`read_board`、`swarm_wait`）：**
-   - **体量分级（`native_swarm_sizing`）：** 规模小、顺序强或紧耦合的改动（以及未被 worker 占用的最终构建/测试）由主协调器直接动手，省去冷启动和重复侦察波次；耦合的 1–3 文件委派任务默认开 `1` 个 `workspace: "inherit"` worker；真正互不依赖的多模块才拆成 `2–5` 个垂直切片（`workspace: "share"` 或 `"branch"`）。
+   - **体量与验收分级（`native_swarm_sizing` / `native_swarm_coordination`）：** 规模小、顺序强或紧耦合的改动（以及未被 worker 占用的最终构建/测试）由主协调器直接动手，省去冷启动和重复侦察波次；`1` 个耦合 worker 用 `workspace: "inherit"`（不配 `verifier`）；`2` 个 worker 完成后由主协调器直接跑跨切片集成回归检查；`3+` 个独立垂直切片（`workspace: "share"` 或 `"branch"`）才配并行 `verifier`，并要求入口 owner 在首个 `[checkpoint]` 先落地可编译运行入口、按节点增量集成。
+   - **热上下文分叉、Channels 与 `open_board`：** `swarm(action="add", fork="<member>"|"coordinator")` 可从既有成员热上下文分叉出新 worker；创建 swarm 回合末尾原样输出非空 `open_board`；超大规模或多领域任务（≥8 worker）可用 Channels（`swarm(action="channel", op="create"|"subscribe"|"archive")` 与 `@#channel`）隔离讨论保持 `main` 安静；`swarm(action="model", ...)` 支持成员自切换且 `models` 展示 `quota_resets` 与 `quota_note`（AI credits）。
    - **Worker 工具边界：** `swarm` worker 拥有核心工具，但**没有 subagents、私聊、plugins 和 MCP servers**。凡需访问 MCP 工具的任务（如 `/recall` 查共享记录、`/why` 查工单历史）统一由主协调器或只读 `invoke_subagent(TypeName="self")` 承担。
-   - **Swarm UI 与防卡死：** 多 worker 任务可落盘 `<appData>/brain/<cid>/.system_generated/swarm/plan.json` 点亮 Swarm Overview 面板（`arena`/`interrogate` 严格禁止往里面写候选或漏洞细节以守住盲评隔离），长任务可选挂接内置 `swarm_monitor`（`schedule` + `IsDaemon: true`）。
+   - **Swarm UI 与防卡死：** `swarm_pane`（`<appData>/brain/<cid>/.system_generated/swarm/plan.json`，`arena`/`interrogate` 严格禁止往里面写候选或漏洞细节以守住盲评隔离）已取代 `swarm_narrator`，默认不再添加 `narrator` worker；仅 `2+`/长任务按需挂接内置 `swarm_monitor`（`schedule` + `IsDaemon: true`）。
    - 为避免与官方 `/swarm` 冲突，原 `skills/swarm` 已永久更名为 `/fanout`。
-2. **`run_workflow`（结构化批处理）：** 适合 6 个以上同质只读/审计项、且需要结构化进程隔离与严格 JSON `schema` 校验的场景。
+2. **`run_workflow`（结构化批处理）：** 适合 6 个以上同质只读/审计项、且需要结构化进程隔离与严格 JSON `schema` 校验的场景；同时支持多轮有状态 `agent()`（`a = agent(...)`; `await a(prompt, schema)`）、`await trajectory(...)`（读取本会话前序步骤输出）以及 `call_tool` + `WaitMsBeforeAsync` 同步快扇出。
 3. **`invoke_subagent`（专精补充）：** 调用内置 `browser`（驱动真实浏览器界面）、`image-generator`（绘制示意图）、单次只读 `research`（`/how`）以及带壳层/MCP 权限的只读 `self`（`/why`、`/recall`、`session-pickup`）。
 4. **其他原生直连：**
    - `/recall` 与 `session-pickup` 优先调用本地 `ConversationService/ListConversations` 接口精确拉取同项目顶层会话，再按需读取 `transcript.jsonl`。
