@@ -407,7 +407,7 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     }
   });
 
-  test("poteto-mode, fanout, playbooks, and USAGE docs align with Antigravity 2.40.0 capabilities", () => {
+  test("poteto-mode, fanout, playbooks, and USAGE docs align with Antigravity 2.41.1 capabilities", () => {
     const poteto = readFileSync(join(skillsDir, "poteto-mode/SKILL.md"), "utf8");
     assert.ok(poteto.includes("1` worker") && poteto.includes("2–5` vertical slices"));
     assert.ok(poteto.includes("#seq"));
@@ -419,6 +419,7 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
     assert.ok(poteto.includes("open_board"));
     assert.ok(poteto.includes('swarm(action="channel"'));
     assert.ok(poteto.includes("trajectory("));
+    assert.ok(poteto.includes("never editing product files"));
 
     const fanout = readFileSync(join(skillsDir, "fanout/SKILL.md"), "utf8");
     assert.ok(fanout.includes("run_workflow"));
@@ -431,11 +432,12 @@ describe("Layer 1: official swarm, run_workflow, and anti-crosstalk contracts", 
 
     const autoRun = readFileSync(join(skillsDir, "poteto-mode/playbooks/autonomous-run.md"), "utf8");
     assert.ok(autoRun.includes("--reuse-conversation"));
+    assert.ok(autoRun.includes("GetSidecars"));
 
     for (const docName of ["USAGE.md", "USAGE.zh-CN.md"]) {
       const doc = readFileSync(join(repoRoot, docName), "utf8");
       for (const token of ["fork", "[checkpoint]", "open_board", "channel", "trajectory(", "--reuse-conversation"]) {
-        assert.ok(doc.includes(token), `${docName} missing Antigravity 2.40.0 token: ${token}`);
+        assert.ok(doc.includes(token), `${docName} missing Antigravity 2.41.1 token: ${token}`);
       }
     }
   });
