@@ -42,10 +42,10 @@ agy plugin install ./plugin
 
 `/setup-pstack` 会完成三件事：
 
-1. 调用 `swarm(action="models", all=true)` 并运行 `setup-pstack/scripts/probe-cli-models.sh`，一次探测 Antigravity 原生模型与本地外部 CLI（当前支持 Codex CLI，预留 `claude-cli` 探测位）的可用模型及思考等级。
+1. 调用 `swarm(action="models", all=true)` 并运行 `setup-pstack/scripts/probe-cli-models.sh`，探测原生与外部 CLI 模型及思考等级。当前支持 Codex CLI，并预留 `claude-cli` 探测位。
 2. 引导你配置 `~/.gemini/config/pstack-models.md` 中各角色的推荐模型序列与思考等级：
    - **单 worker 角色**（`feature, refactoring`、`bug-fix`、`perf-issue`、`hillclimb`、`judgment and prose`、`strongest judgment`、`fanout workers`、`thermos reviewers`、`no-comments reviewer`）默认 `inherit`（沿用当前对话模型）。
-   - **多模型评审团角色**（`arena runners`、`arena cross-judge pool`、`interrogate reviewers`）支持逗号分隔的模型列表，建议跨至少两个模型家族。
+   - **多模型评审团角色**（`arena runners`、`arena cross-judge pool`、`interrogate reviewers`）支持逗号分隔的模型列表，宜跨至少两个模型家族。
    - **可选外部 CLI 桥接（`cli bridge`）：** 当本机装有 `codex` 时，可在角色里写入 `codex:<slug>(<effort>)`（如 `codex:gpt-6.2-astra(high)`），并配合低成本的 `cli bridge` 原生模型（如 `gemini-4-hydrogen-low`）作为纯转发 `swarm` 薄壳调度。
 3. 选择是否在每次会话启动时自动路由进入 `poteto-mode`：
    - `session hook: on`（默认）：对复杂任务自动注入 `poteto-mode` 路由指令和已校验的角色模型配置。
@@ -62,10 +62,10 @@ agy plugin install ./plugin
 | 分层 | 数量 | `/` 菜单可见 | 模型自动触发 (`<skills>`) | 使用方式 |
 | --- | :---: | :---: | :---: | --- |
 | **双触发核心入口 (`BOTH`)** | **16** | 是 | 是 | 可直接敲 `/<name>` 主动触发，**也可以**直接用自然语言（中文或英文）描述任务隐式触发。 |
-| **仅主动触发 (`ONLY_SLASH`)** | **17** | 是 | 否 (`disable-model-invocation: true`) | 占用 **0** `<skills>` 上下文预算，日常编码永不误触。**必须**输入 `/<name>` 显式调用。 |
+| **仅主动触发 (`ONLY_SLASH`)** | **17** | 是 | 否 (`disable-model-invocation: true`) | 占用 **0** `<skills>` 上下文预算，日常编码永不误触。**应**输入 `/<name>` 显式调用。 |
 | **仅隐式 / 路由触发 (`ONLY_MODEL`)** | **36** | 否 (`disable-slash-command: true`) | 是 | 包含 **12 个内部子技能 + 24 条 `principle-*` 原则**。不出现在 `/` 菜单中，通过三种方式触发：① 上层命令（`poteto-mode`、`/babysit`、`/thermos`）自动调度；② 满足场景时自然语言隐式触发；③ **在中文 prompt 里直接写上其英文原名（不带前导 `/`）即可确定性触发**。 |
 
-- **`SessionStart` 自动路由：** 只要任务涉及修改多个文件、修改被外部调用的函数签名、架构/设计选型、未知原因 Bug 或性能问题，`SessionStart` 钩子会自动把任务路由到 `poteto-mode`，再由它按 playbook 拉起所需的 `ONLY_MODEL` 子技能与原则；意图已明确时则直达 `tdd`、`architect`、`how`、`why`、`arena`、`interrogate` 或 `fanout`。
+- **`SessionStart` 自动路由：** 当任务涉及多文件修改、跨文件函数签名、架构选型、未知原因 Bug 或性能问题时，钩子自动路由到 `poteto-mode`。再由它按 playbook 拉起所需 `ONLY_MODEL` 子技能与原则。意图明确时则直达 `tdd`、`architect`、`how`、`why`、`arena`、`interrogate` 或 `fanout`。
 - **确定性触发隐藏技能的小技巧：** 36 个 `ONLY_MODEL` 技能全都保留在每轮 `<skills>` 列表里。只要在中文里写明准确英文名（例如 `“用 benchmark-checklist 核查这组耗时数据”` 或 `“按 principle-prove-it-works 在真实运行环境验证”`），模型就会直接读取并执行。
 
 ---
@@ -123,7 +123,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | `/why` | 从 git 提交记录、PR 讨论、issue 和关联文档中还原“为什么这么设计 / 阈值从哪来”。 | `/why 为什么 pstack-agy 禁用自定义 plugin agents？` | `查一下提交历史和文档，解释为什么当时把 skill 上限定在 24 KB，以及为什么把 swarm 改名为 fanout。` |
 | `/teach` | 串联 `how` 和 `why`，用通俗、分步、图文（Mermaid / 示意图 / `generative_ui`）方式讲透机制。 | `/teach 讲透 swarm 消息板协议和防串扰设计` | `用通俗易懂的话带我彻底搞懂这套 hook 管道是怎么运行的、当初为什么要这样权衡取舍。` |
 | `/recall` | 通过 `ConversationService/ListConversations`、会话日志和 git/PR 记录重建某主题的近期上下文。 | `/recall 回顾我过去一周在模型路由上的全部改动` | `帮我接上上周关于插件校验器的工作进度，总结现在到哪一步了、踩过哪些坑、下一步干嘛。` |
-| `/reflect` | 深度挖掘当前完整 `transcript.jsonl`（含被压缩历史），按采纳/拒绝/待办提炼可持久化的 skill 修改建议。 | `/reflect 复盘本次长会话里值得沉淀的技能改进点` | `复盘一下这次完整对话里暴露出的问题和纠正，提出可以写进既有 skill 的长期改进方案并等我审批。` |
+| `/reflect` | 深度挖掘当前完整 `transcript.jsonl`（含被压缩历史），按采纳/拒绝/待办提炼可持久化的 skill 修改方案。 | `/reflect 复盘本次长会话里值得沉淀的技能改进点` | `复盘一下这次完整对话里暴露出的问题和纠正，提出可以写进既有 skill 的长期改进方案并等我审批。` |
 | `/correct` | 从历史反复犯错出发，按“架构 > 类型 > Lint > 测试 > 最后才是文档”最高防呆层级堵死错误。 | `/correct 彻底杜绝 Agent 再次突破 24 KB skill 上限` | `Agent 在这个仓库总犯同类错误，从架构、类型和 Lint 层面建立检查，让它以后不可能再犯。` |
 | `/babysit` | 托管已提 PR（`gh` + `schedule`）：自动修 CI、解冲突、分类处理评论并持续巡检到可合并。 | `/babysit 帮我盯住 PR #42 直到所有检查与评审通过` | `我的 PR #42 已经打开了，帮我持续照看它，修掉失败的 CI 和直接可改的评审意见，直到达到可合并状态。` |
 | `/blast-radius` | 针对看似微小的 diff 向下游排查 diff 之外的潜在破坏点，并用实际运行证明那条核心安全前提。 | `/blast-radius 检查把 parseSheet 改成公开函数会影响哪些调用方` | `我只改了 10 行代码，合入前帮我排查 diff 之外还会波及哪些调用方，并实际跑通证明它是安全的。` |
@@ -134,7 +134,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 
 ### 5.2 仅主动触发命令（17 个 `ONLY_SLASH`）
 
-以下 17 个均设置 `disable-model-invocation: true`：**不占用 `<skills>` 预算，日常对话绝对不会自动触发**，使用时必须手动输入 `/命令`。
+以下 17 个均设置 `disable-model-invocation: true`：**不占用 `<skills>` 预算，日常对话绝对不会自动触发**，使用时应手动输入 `/命令`。
 
 | 命令 | 功效说明 | 示例 |
 | --- | --- | --- |
@@ -142,7 +142,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | `/poteto-help` | `pstack` 向导：根据场景帮你选对 skill/playbook 并给出可直接复制的 prompt（不擅自开工）。 | `/poteto-help 准备提一个高风险 PR 前该跑哪个评审？` |
 | `/sharpen` | 把模糊需求“做深而不是做大”（拆解专家做法、一手材料、独立验收标准）后重写 prompt。 | `/sharpen 全面审计我们的缓存层` |
 | `/bro` | 把上一条回复翻译成零术语的大白话。 | `/bro` |
-| `/reframe` | 教给你正在做的东西在专业领域及相邻领域的标准术语，并用精准术语重写描述。 | `/reframe 一个能检查 markdown 相对链接是否断掉的小工具` |
+| `/reframe` | 把你所做内容对应到专业与相邻领域的标准术语，并用精准术语重写描述。 | `/reframe 一个能检查 markdown 相对链接是否断掉的小工具` |
 | `/in-your-own-words` | 让 Agent 先用自己的话复述你的目标与问题再动手，提前暴露理解偏差。 | `/in-your-own-words <一段较长或较杂的需求说明>` |
 | `/ketchup` | 仅针对本对话，总结你上次发言之后发生的所有变化，并列出所有等你拍板的事项。 | `/ketchup` |
 | `/ketchup-video` | 与 `/ketchup` 相同，但把变化总结渲染成带字幕的幻灯片短视频，下方附待办决策清单。 | `/ketchup-video` |
@@ -173,7 +173,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | `thermo-nuclear-review` | 深度审查分支的安全漏洞、破坏性变更、开发体验回退与特性开关泄漏。 | `/thermos` | `深度审计我当前分支的 diff，重点找安全漏洞、破坏性改动和隐蔽逻辑错误。` | `用 thermo-nuclear-review 审查当前分支的安全性与正确性。` |
 | `thermo-nuclear-code-quality-review` | 极严格的可维护性审计，专查巨型文件膨胀、过度抽象和意大利面条式条件分支。 | `/thermos` | `对我的分支改动做一次严苛的可维护性审计，重点查巨型文件膨胀和条件分支嵌套。` | `用 thermo-nuclear-code-quality-review 审计这几个改动文件的结构质量。` |
 | `fix-ci` | 定位 PR 上失败的 CI 检查、拉取外部检查日志并做最小根因修复。 | `/babysit` | `我的 PR 上有几个 CI 检查失败了，帮我定位失败原因、看日志并做最小修复。` | `按 fix-ci 流程排查并修复 PR #42 失败的检查。` |
-| `fix-merge-conflicts` | 非交互式解决合并冲突并验证编译和测试。*（实测直接中文描述较易漏触发，建议优先走 `/babysit` 或显式点名）* | `/babysit` | `执行 git merge main，稳妥解决文件冲突并验证全量测试通过。` | `按 fix-merge-conflicts 解决当前分支的合并冲突并验证测试。` |
+| `fix-merge-conflicts` | 非交互式解决合并冲突并验证编译和测试。*（实测直接中文描述较易漏触发，宜优先走 `/babysit` 或显式点名）* | `/babysit` | `执行 git merge main，稳妥解决文件冲突并验证全量测试通过。` | `按 fix-merge-conflicts 解决当前分支的合并冲突并验证测试。` |
 | `get-pr-comments` | 拉取并结构化汇总当前活跃 PR 上的所有审阅评论与讨论串。 | `/babysit` | `帮我拉取当前 PR 上所有同事和机器人的评审意见并做个结构化汇总。` | `用 get-pr-comments 汇总当前 PR 的全部待处理评审意见。` |
 | `deslop` | 提交前清理分支 diff 中 AI 生成的垃圾代码风格、无用防御判断和冗余注释。 | `poteto-mode`（`opening-a-pr`、`autopilot-full`） | `提交代码前，帮我把当前分支里多余的防御性判断和 AI 冗余代码风格清理干净。` | `提交前先按 deslop 清理当前分支的 diff。` |
 | `no-comments` | 拉起独立 `swarm` 审查员专门清理多余注释，并提议把能固化的约束转成类型或 Lint。 | `poteto-mode`（`autopilot-full`） | `准备提审了，帮我专门排查并删掉 diff 里多余的注释，只留真正解释“为什么”的约束注释。` | `用 no-comments 审查并清理这批改动里的注释。` |
@@ -201,7 +201,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | **Architecture** | `principle-make-operations-idempotent` | 让命令与生命周期步骤在崩溃、重启和重试下都能收敛到同一终态。 | `按 principle-make-operations-idempotent 设计这套安装与恢复步骤。` |
 | **Architecture** | `principle-migrate-callers-then-delete-legacy-apis` | 引入新内部 API 时在同一波次迁完所有调用方并删掉旧 API。 | `按 principle-migrate-callers-then-delete-legacy-apis 一次切完并删旧接口。` |
 | **Architecture** | `principle-separate-before-serializing-shared-state` | 多并发执行者会碰撞同一文件/分支/状态时，先物理隔离再谈加锁串行。 | `用 principle-separate-before-serializing-shared-state 给并行任务分出独立目录。` |
-| **Verification** | `principle-prove-it-works` | 交卷前必须在真实产物上验证（实跑命令、界面流或落盘值），绝不拿“编译过了”充数。 | `按 principle-prove-it-works 给出真实 CLI 运行输出作为证据。` |
+| **Verification** | `principle-prove-it-works` | 交卷前应在真实产物上验证（实跑命令、界面流或落盘值），绝不拿“编译过了”充数。 | `按 principle-prove-it-works 给出真实 CLI 运行输出作为证据。` |
 | **Verification** | `principle-fix-root-causes` | 顺着症状回溯到系统最早出错处根治，只对合法状态加防御判断。 | `用 principle-fix-root-causes 找最早出错点，别在下游加兜底。` |
 | **Verification** | `principle-sequence-verifiable-units` | 把批量改动与 PR 栈拆成每步都能独立过检的最小单元再按序交付。 | `按 principle-sequence-verifiable-units 拆分这次迁移顺序。` |
 | **Verification** | `principle-test-behavior-not-implementation` | 测试断言用户可观察行为，确保行为坏了必挂、内部重构不误挂。 | `按 principle-test-behavior-not-implementation 重写这组单元测试。` |
@@ -217,13 +217,13 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 `pstack-agy` 完全基于 Antigravity 三大原生编排原语运行，不附带 `plugin/agents/`（避免触发自定义子代理的 4 倍配额计费）：
 
 1. **`swarm`（主力编排 — `swarm`、`post_message`、`read_board`、`swarm_wait`）：**
-   - **体量与验收分级（`native_swarm_sizing` / `native_swarm_coordination`）：** 规模小、顺序强或紧耦合的改动（以及未被 worker 占用的最终构建/测试）由主协调器直接动手，省去冷启动和重复侦察波次；`1` 个耦合 worker 用 `workspace: "inherit"`（不配 `verifier`）；`2` 个 worker 完成后由主协调器直接跑跨切片集成回归检查；`3+` 个独立垂直切片（`workspace: "share"` 或 `"branch"`）才配并行 `verifier`，并要求入口 owner 在首个 `[checkpoint]` 先落地可编译运行入口、按节点增量集成。
+   - **体量与验收分级（`native_swarm_sizing` / `native_swarm_coordination`）：** 小规模或紧耦合改动由主协调器直接执行，省去冷启动与重复侦察。`1` 个耦合 worker 用 `workspace: "inherit"`（不配 `verifier`）。`2` 个 worker 完成后由主协调器跑集成回归。`3+` 个独立切片（`workspace: "share"` 或 `"branch"`）才配并行 `verifier`，入口 owner 在首个 `[checkpoint]` 先落地可运行入口并增量集成。
    - **热上下文分叉、Channels 与 `open_board`：** `swarm(action="add", fork="<member>"|"coordinator")` 可从既有成员热上下文分叉出新 worker；创建 swarm 回合末尾原样输出非空 `open_board`；超大规模或多领域任务（≥8 worker）可用 Channels（`swarm(action="channel", op="create"|"subscribe"|"archive")` 与 `@#channel`）隔离讨论保持 `main` 安静；`swarm(action="model", ...)` 支持成员自切换且 `models` 展示 `quota_resets` 与 `quota_note`（AI credits）。
    - **Worker 工具边界：** `swarm` worker 拥有核心工具，但**没有 subagents、私聊、plugins 和 MCP servers**。凡需访问 MCP 工具的任务（如 `/recall` 查共享记录、`/why` 查工单历史）统一由主协调器或只读 `invoke_subagent(TypeName="self")` 承担。
    - **Swarm UI 与防卡死：** `swarm_pane`（`<appData>/brain/<cid>/.system_generated/swarm/plan.json`，`arena`/`interrogate` 严格禁止往里面写候选或漏洞细节以守住盲评隔离）已取代 `swarm_narrator`，默认不再添加 `narrator` worker；仅 `2+`/长任务按需挂接内置 `swarm_monitor`（`schedule` + `IsDaemon: true`）。
    - 为避免与官方 `/swarm` 冲突，原 `skills/swarm` 已永久更名为 `/fanout`。
-2. **`run_workflow`（结构化批处理）：** 适合 6 个以上同质只读/审计项、且需要结构化进程隔离与严格 JSON `schema` 校验的场景；同时支持多轮有状态 `agent()`（`a = agent(...)`; `await a(prompt, schema)`）、`with_budget(...)` / `tokens_used()`（超限抛 `BudgetExceeded`）限制 token/代理数/耗时预算、`await trajectory(...)`（读取本会话前序步骤输出）以及 `call_tool` + `WaitMsBeforeAsync` 同步快扇出。
-3. **`invoke_subagent`（专精补充）：** 调用内置 `browser`（驱动真实浏览器界面）、`image-generator`（绘制示意图）、单次只读 `research`（`/how`）以及带壳层/MCP 权限的只读 `self`（`/why`、`/recall`、`session-pickup`）。
+2. **`run_workflow`（结构化批处理）：** 适合 6 个以上同质只读或审计项，支持进程隔离与 JSON `schema` 校验。支持多轮有状态 `agent()`（`a = agent(...)`；`await a(prompt, schema)`）与 `with_budget(...)` / `tokens_used()`（超限抛 `BudgetExceeded`）预算限制。也支持 `await trajectory(...)` 读取前序输出，以及 `call_tool` + `WaitMsBeforeAsync` 同步快扇出。
+3. **`invoke_subagent`（专精补充）：** 调用内置 `browser` 驱动真实浏览器界面，或 `image-generator` 绘制示意图。也用于单次只读 `research`（`/how`）以及带壳层或 MCP 权限的只读 `self`（`/why`、`/recall`、`session-pickup`）。
 4. **其他原生直连：**
    - `/recall` 与 `session-pickup` 优先调用本地 `ConversationService/ListConversations` 接口精确拉取同项目顶层会话，再按需读取 `transcript.jsonl`。
    - `/teach` 除 Mermaid 与示意图外，还支持调用官方 `generative_ui` 渲染内联交互式 HTML 组件（`<= 450px`）或侧边栏独立视图。

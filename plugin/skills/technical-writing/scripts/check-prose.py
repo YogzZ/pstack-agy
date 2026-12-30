@@ -64,14 +64,14 @@ ZH_PUNCT = [
     (
         "zh-punct",
         "hard",
-        "half-width punctuation next to Chinese text",
+        "half-width punctuation next to Chinese text: use full-width punctuation",
         rf"{C}[,;:?!]|[,;:?!]{C}|{C}\(|\){C}",
         0,
     ),
     (
         "zh-spacing",
         "hard",
-        "missing space between Chinese text and Latin letters or digits",
+        "missing space between Chinese text and Latin letters or digits: insert a space",
         rf"{C}[A-Za-z0-9]|[A-Za-z0-9]{C}",
         0,
     ),
@@ -160,14 +160,14 @@ EN_PUNCT = [
     (
         "en-punct",
         "hard",
-        "full-width punctuation in English text",
+        "full-width punctuation in English text: use ASCII punctuation",
         r"[，。；：？！（）、]",
         0,
     ),
     (
         "en-unit-space",
         "soft",
-        "missing space between a number and its unit",
+        "missing space between a number and its unit: insert a space",
         r"\b\d+(\.\d+)?(ms|s|min|h|KB|MB|GB|TB|KiB|MiB|GiB|px|Hz|kHz|GHz)\b",
         0,
     ),
@@ -307,7 +307,7 @@ def check(path, text, forced):
                             n,
                             "zh-de-chain",
                             "soft",
-                            'more than two "的" in one clause',
+                            'more than two "的" in one clause: split or rephrase',
                             clause.strip()[:30],
                         )
                     )
@@ -330,7 +330,7 @@ def check(path, text, forced):
 
     if len(quote_seen) > 1:
         styles = ", ".join(f"{k} (from line {v})" for k, v in quote_seen.items())
-        hits.append((min(quote_seen.values()), "quote-style", "hard", f"mixed quotation styles: {styles}", ""))
+        hits.append((min(quote_seen.values()), "quote-style", "hard", f"mixed quotation styles (use one style per document): {styles}", ""))
 
     hits.sort(key=lambda h: h[0])
     for n, rule, level, msg, snip in hits:

@@ -773,6 +773,11 @@ describe("Layer 1: technical-writing prose and doc-drift scripts", () => {
     const res = spawnSync("python3", [checkProse, skillPath], { encoding: "utf8" });
     assert.equal(res.status, 0, `check-prose.py failed on SKILL.md:\n${res.stdout}\n${res.stderr}`);
     assert.match(res.stderr, /-- 0 hard, \d+ soft/);
+
+    const usageZhPath = join(repoRoot, "USAGE.zh-CN.md");
+    const usageZhRes = spawnSync("python3", [checkProse, usageZhPath], { encoding: "utf8" });
+    assert.equal(usageZhRes.status, 0, `check-prose.py failed on USAGE.zh-CN.md:\n${usageZhRes.stdout}\n${usageZhRes.stderr}`);
+    assert.equal(usageZhRes.stderr.trim(), "-- 0 hard, 0 soft");
   });
 
   test("check-prose.py catches ZH/EN hard and soft rules, mixed quotes, ignores frontmatter/fences/backticks, and allows English contractions", () => {
