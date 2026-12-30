@@ -169,7 +169,7 @@ Antigravity 原生自带的运行时命令与 `pstack` 分工互补，可以按�
 | `benchmark-checklist` | 对性能数字做 7 项严审（瓶颈、调参、边界、报错、可复现性、相关性、是否真干活）。 | `poteto-mode`（`perf-issue`、`hillclimb`） | `我刚跑出新版性能快了 2.4 倍，准备发周报，先帮我评估下这个提升数字靠不靠谱。` | `请用 benchmark-checklist 核查我这组压测延迟数据是否可靠。` |
 | `typescript-best-practices` | 严格 TypeScript 规范（可辨识联合类型、Branded 类型、边界解析、禁用裸 `as`）。*（实测仅在读写 `.ts`/`.tsx` 文件时触发，纯贴代码段不一定触发）* | `principle-type-system-discipline` | `请读取 src/loader.ts 文件，审查里面的 TypeScript 类型定义并给出更严谨的改法。` | `按 typescript-best-practices 审查 src/loader.ts 的类型设计。` |
 | `unslop` | 剔除文本与回复里的 AI 腔、空洞修饰、过度对仗和套话。 | `poteto-mode`、`/teach`、`/recall`、`/babysit`、`technical-writing` | `帮我润色这段产品说明，去掉里面的 AI 腔、套话和空洞修辞。` | `用 unslop 清理一下上面这段回复的 AI 腔。` |
-| `technical-writing` | 按 Diátaxis 分层结构、Google 开发者文风与 STE 规则编写/审查文档与 PR 说明。 | `poteto-mode` | `帮我起草一份面向外部开发者的 CLI 工具 README 文档和 PR 说明写作规范。` | `按 technical-writing 标准重写这份 docs/architecture.md。` |
+| `technical-writing` | 按 Diátaxis、Google 开发者文风、STE、简化技术中文与改写保真护栏编写/审查文档与 PR 说明，附带文风与文档漂移检查脚本。 | `poteto-mode` | `帮我起草一份面向外部开发者的 CLI 工具 README 文档和 PR 说明写作规范。` | `按 technical-writing 标准重写这份 docs/architecture.md。` |
 | `thermo-nuclear-review` | 深度审查分支的安全漏洞、破坏性变更、开发体验回退与特性开关泄漏。 | `/thermos` | `深度审计我当前分支的 diff，重点找安全漏洞、破坏性改动和隐蔽逻辑错误。` | `用 thermo-nuclear-review 审查当前分支的安全性与正确性。` |
 | `thermo-nuclear-code-quality-review` | 极严格的可维护性审计，专查巨型文件膨胀、过度抽象和意大利面条式条件分支。 | `/thermos` | `对我的分支改动做一次严苛的可维护性审计，重点查巨型文件膨胀和条件分支嵌套。` | `用 thermo-nuclear-code-quality-review 审计这几个改动文件的结构质量。` |
 | `fix-ci` | 定位 PR 上失败的 CI 检查、拉取外部检查日志并做最小根因修复。 | `/babysit` | `我的 PR 上有几个 CI 检查失败了，帮我定位失败原因、看日志并做最小修复。` | `按 fix-ci 流程排查并修复 PR #42 失败的检查。` |

@@ -4,7 +4,7 @@
 
 ## Ownership Map
 
-- **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `docs/`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`, `plugin/skills/setup-pstack/scripts/probe-cli-models.sh`.
+- **Repo-owned (never overwrite from upstream):** `AGENTS.md`, `README.md`, `docs/`, `upstream.json`, `tests/`, `plugin/plugin.json`, `plugin/hooks.json`, `plugin/hooks/`, `plugin/skills/setup-pstack/scripts/sheet.awk`, `plugin/skills/setup-pstack/scripts/read-sheet.sh`, `plugin/skills/setup-pstack/scripts/probe-cli-models.sh`, `plugin/skills/technical-writing/scripts/check-prose.py`, `plugin/skills/technical-writing/scripts/check-doc-drift.sh`.
 - **AGY-native skills & playbooks under `plugin/` (merge upstream intent selectively, preserve AGY contracts):**
   - `skills/poteto-mode/SKILL.md`, `skills/poteto-mode/references/resume-storage.md`, and playbooks `authoring-a-skill.md`, `autonomous-run.md`, `autopilot-full.md`, `bug-fix.md`, `eval.md`, `session-pickup.md`, `shipping.md`, `visual-parity.md`, `worktree-cleanup.md`
   - `skills/fanout/SKILL.md` (upstream `skills/swarm/SKILL.md`)
@@ -13,6 +13,7 @@
   - `skills/recall/SKILL.md`, `skills/reflect/SKILL.md`, `skills/show-me-your-work/SKILL.md`, `skills/automate-me/SKILL.md`
   - `skills/create-verification-skill/SKILL.md`, `skills/maintain-verification-skill/SKILL.md`, `skills/create-formal-verification-skill/SKILL.md`, `skills/no-prose/SKILL.md`, `skills/poteto-help/SKILL.md`, `skills/poteto-help/references/recipes.md`, `skills/poteto-help/references/prompting.md`
   - `skills/thermo-nuclear-code-quality-review/SKILL.md` (keep the `**fanout**` skill reference)
+  - `skills/technical-writing/SKILL.md` (preserve Simplified Technical Chinese rules, edit-fidelity guardrails, and scripts references)
 - **Pure methodology skills (sync directly from upstream):** All remaining skills under `plugin/skills/`. Strip Cursor-only frontmatter (`mode`, `color`, `reminder`, `is_background`), translate `user-invocable: false` → `disable-slash-command: true`, and preserve Option 2 tri-state visibility tiering defined in [tests/pstack-agy.test.mjs](../tests/pstack-agy.test.mjs) (`ONLY_MODEL_INTERNAL`, `ONLY_SLASH_SKILLS`, `BOTH_SKILLS`).
 
 ## Cursor → Antigravity Translation Reference

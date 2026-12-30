@@ -752,6 +752,197 @@ describe("Layer 1: probe-cli-models.sh external CLI discovery", () => {
   });
 });
 
+describe("Layer 1: technical-writing prose and doc-drift scripts", () => {
+  const twDir = join(skillsDir, "technical-writing");
+  const checkProse = join(twDir, "scripts/check-prose.py");
+  const checkDrift = join(twDir, "scripts/check-doc-drift.sh");
+
+  test("scripts exist, are executable, and SKILL.md documents them and passes check-prose.py with zero hard hits", () => {
+    assert.equal(existsSync(checkProse), true);
+    assert.equal(existsSync(checkDrift), true);
+    assert.ok((statSync(checkProse).mode & 0o111) > 0, "check-prose.py must be executable");
+    assert.ok((statSync(checkDrift).mode & 0o111) > 0, "check-doc-drift.sh must be executable");
+
+    const skillPath = join(twDir, "SKILL.md");
+    const skillText = readFileSync(skillPath, "utf8");
+    assert.ok(skillText.includes("Simplified Technical Chinese"));
+    assert.ok(skillText.includes("Edit fidelity and boundaries"));
+    assert.ok(skillText.includes("check-prose.py"));
+    assert.ok(skillText.includes("check-doc-drift.sh"));
+
+    const res = spawnSync("python3", [checkProse, skillPath], { encoding: "utf8" });
+    assert.equal(res.status, 0, `check-prose.py failed on SKILL.md:\n${res.stdout}\n${res.stderr}`);
+    assert.match(res.stderr, /-- 0 hard, \d+ soft/);
+  });
+
+  test("check-prose.py catches ZH/EN hard and soft rules, mixed quotes, ignores frontmatter/fences/backticks, and allows English contractions", () => {
+    const zhSample = [
+      "系统在进行适当配置后必须使用Python执行测试,通过1~5次校验。",
+      "这是关于用户的权限的变更的说明，并且这个功能开箱即用。",
+      "这一段描述性文字特意写得超过五十个计数单位以便验证检查脚本可以准确识别过长的中文句子并输出对应的软规则提示信息。",
+    ].join("\n");
+
+    const zhRes = spawnSync("python3", [checkProse, "--lang", "zh", "-"], {
+      input: zhSample,
+      encoding: "utf8",
+    });
+    assert.equal(zhRes.status, 1, `expected hard hits for ZH sample:\n${zhRes.stdout}\n${zhRes.stderr}`);
+    for (const rule of [
+      "zh-wrapper-verb",
+      "zh-vague",
+      "zh-requirement",
+      "zh-spacing",
+      "zh-punct",
+      "zh-range",
+      "zh-de-chain",
+      "zh-filler",
+      "sentence-length",
+    ]) {
+      assert.ok(zhRes.stdout.includes(`[${rule} `), `missing ZH rule ${rule} in:\n${zhRes.stdout}`);
+    }
+
+    const enSample = [
+      "---",
+      "description: perform various checks",
+      "---",
+      "```sh",
+      "echo perform various",
+      "```",
+      "<!-- perform various -->",
+      "Don't panic when checking `various` flags.",
+      "This service needs to perform a validation for various inputs.",
+      "Simply utilize this helper — e.g. on boot.",
+    ].join("\n");
+
+    const enRes = spawnSync("python3", [checkProse, "-"], {
+      input: enSample,
+      encoding: "utf8",
+    });
+    assert.equal(enRes.status, 1, `expected hard hits for EN sample:\n${enRes.stdout}\n${enRes.stderr}`);
+    for (const rule of ["en-requirement", "en-wrapper-verb", "en-vague", "en-filler", "en-emdash", "en-latin"]) {
+      assert.ok(enRes.stdout.includes(`[${rule} `), `missing EN rule ${rule} in:\n${enRes.stdout}`);
+    }
+    assert.ok(!enRes.stdout.includes(":2:"), "frontmatter must be skipped");
+    assert.ok(!enRes.stdout.includes(":5:"), "fenced code block must be skipped");
+    assert.ok(!enRes.stdout.includes(":7:"), "HTML comment must be skipped");
+    assert.ok(!enRes.stdout.includes("Don't"), "natural English contractions must not be flagged");
+    assert.ok(!enRes.stdout.includes(":8:"), "inline code span line with Don't must be clean");
+
+    const quoteRes = spawnSync("python3", [checkProse, "-"], {
+      input: 'Use "alpha" here and “beta” there.\n',
+      encoding: "utf8",
+    });
+    assert.equal(quoteRes.status, 1);
+    assert.ok(quoteRes.stdout.includes("[quote-style hard]"));
+
+    const cleanRes = spawnSync("python3", [checkProse, "-"], {
+      input: "Use this command to run tests.\n运行测试前，先安装依赖。\n",
+      encoding: "utf8",
+    });
+    assert.equal(cleanRes.status, 0, `expected clean bilingual sample:\n${cleanRes.stdout}\n${cleanRes.stderr}`);
+    assert.equal(cleanRes.stderr.trim(), "-- 0 hard, 0 soft");
+
+    const codeOnlyZhPunctRes = spawnSync("python3", [checkProse, "-"], {
+      input: "`cmd a` / `cmd b` / `cmd c`。\n",
+      encoding: "utf8",
+    });
+    assert.equal(
+      codeOnlyZhPunctRes.status,
+      0,
+      `backtick command list ending in 。 must not be misclassified as EN:\n${codeOnlyZhPunctRes.stdout}\n${codeOnlyZhPunctRes.stderr}`,
+    );
+    assert.equal(codeOnlyZhPunctRes.stderr.trim(), "-- 0 hard, 0 soft");
+  });
+
+  test("check-doc-drift.sh distinguishes current, stale, missing, shallow boundary, post-boundary shallow, and unordered histories", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pstack-drift-test-"));
+    const git = (cwd, args) => {
+      const res = spawnSync(
+        "git",
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args],
+        { cwd, encoding: "utf8" },
+      );
+      assert.equal(res.status, 0, `git ${args.join(" ")} failed:\n${res.stdout}\n${res.stderr}`);
+      return res.stdout.trim();
+    };
+    const drift = (repo, codePath, docPath) =>
+      spawnSync("sh", [checkDrift, "--repo", repo, codePath, docPath], { encoding: "utf8" });
+
+    try {
+      const repo = join(dir, "repo");
+      spawnSync("mkdir", ["-p", join(repo, "src"), join(repo, "docs")]);
+      git(repo, ["init", "-b", "main"]);
+
+      // Same commit touches both code and doc.
+      writeFileSync(join(repo, "src/app.js"), "export const v = 1;\n", "utf8");
+      writeFileSync(join(repo, "docs/app.md"), "# App v1\n", "utf8");
+      git(repo, ["add", "."]);
+      git(repo, ["commit", "-m", "init"]);
+
+      let res = drift(repo, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 0, res.stdout + res.stderr);
+      assert.match(res.stdout, /^current: changed together/);
+
+      // Missing/untracked path.
+      res = drift(repo, "src/app.js", "docs/missing.md");
+      assert.equal(res.status, 3, res.stdout + res.stderr);
+      assert.match(res.stdout, /^can't tell: no commit touches/);
+
+      // Shallow clone where both paths resolve to the shallow boundary commit.
+      const shallow = join(dir, "shallow");
+      git(dir, ["clone", "--no-local", "--depth", "1", `file://${repo}`, shallow]);
+      assert.equal(existsSync(join(shallow, ".git/shallow")), true, "expected .git/shallow in shallow clone");
+      res = drift(shallow, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 3, res.stdout + res.stderr);
+      assert.match(res.stdout, /^can't tell: shallow boundary commit/);
+
+      // New commits above the shallow boundary should still resolve normally.
+      writeFileSync(join(shallow, "docs/app.md"), "# App v2\n", "utf8");
+      git(shallow, ["add", "docs/app.md"]);
+      git(shallow, ["commit", "-m", "doc v2"]);
+      writeFileSync(join(shallow, "src/app.js"), "export const v = 2;\n", "utf8");
+      git(shallow, ["add", "src/app.js"]);
+      git(shallow, ["commit", "-m", "code v2"]);
+      res = drift(shallow, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 1, res.stdout + res.stderr);
+      assert.match(res.stdout, /^stale: code changed after the doc/);
+
+      // Linear history in full repo: stale then current.
+      writeFileSync(join(repo, "src/app.js"), "export const v = 2;\n", "utf8");
+      git(repo, ["add", "src/app.js"]);
+      git(repo, ["commit", "-m", "code v2"]);
+      res = drift(repo, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 1, res.stdout + res.stderr);
+      assert.match(res.stdout, /^stale: code changed after the doc/);
+
+      writeFileSync(join(repo, "docs/app.md"), "# App v2\n", "utf8");
+      git(repo, ["add", "docs/app.md"]);
+      git(repo, ["commit", "-m", "doc v2"]);
+      res = drift(repo, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 0, res.stdout + res.stderr);
+      assert.match(res.stdout, /^current: doc changed after the code/);
+
+      // Divergent branches merged into HEAD -> unordered commit history.
+      git(repo, ["checkout", "-b", "branch-doc"]);
+      writeFileSync(join(repo, "docs/app.md"), "# App v3\n", "utf8");
+      git(repo, ["add", "docs/app.md"]);
+      git(repo, ["commit", "-m", "doc v3"]);
+
+      git(repo, ["checkout", "main"]);
+      writeFileSync(join(repo, "src/app.js"), "export const v = 3;\n", "utf8");
+      git(repo, ["add", "src/app.js"]);
+      git(repo, ["commit", "-m", "code v3"]);
+
+      git(repo, ["merge", "--no-ff", "branch-doc", "-m", "merge branch-doc"]);
+      res = drift(repo, "src/app.js", "docs/app.md");
+      assert.equal(res.status, 3, res.stdout + res.stderr);
+      assert.match(res.stdout, /^can't tell: commit history is unordered/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("Layer 2: agy plugin validate --strict", () => {
   test("passes Antigravity's native plugin validator with zero errors or warnings", () => {
     const which = spawnSync("which", ["agy"], { encoding: "utf8" });
