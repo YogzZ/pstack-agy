@@ -44,15 +44,18 @@ Do not try to force-read `~/.gemini/config/pstack-models.md` if blocked by Antig
 
 Propose concrete per-role model sequences and reasoning effort levels grounded strictly in what Step 1 discovered:
 
-- **When `codex` is available (multi-backend recommendation):**
-  - `cli bridge`: pick the cheapest available Antigravity model (prefer the lowest-effort `hydrogen` or `flash_lite` variant, e.g., `gemini-4-hydrogen-low`) to act strictly as a zero-overhead forwarding wrapper.
-  - Routine single-worker roles (`feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `fanout workers`, `thermos reviewers`): recommend `inherit` so routine work runs directly on the active session model with full tool access and low latency. (Note that deep debugging on `bug-fix` or `strongest judgment` can optionally be set to `codex:<top-coding-slug>(high|xhigh)` on demand.)
-  - `no-comments reviewer`: recommend a fast, low-cost native Antigravity model (e.g., `claude-sonnet-5-5-low` or a low-effort `hydrogen` model).
-  - `strongest judgment`: recommend the strongest non-default native reasoning model observed (e.g., `claude-opus-5-5-medium` or `high`).
-  - **Multi-model cross-family panels** (aim for orthogonal model families: Antigravity Gemini + Antigravity Claude + Codex OpenAI):
-    - `arena runners`: 2–3 models spanning distinct families (e.g., `<strong-gemini-high>, <strong-claude-medium>, codex:<top-coding-slug>(high)`).
-    - `arena cross-judge pool`: ordered preference list spanning distinct families (e.g., `<claude-judge>, codex:<top-coding-slug>(high), <gemini-xhigh>`); `arena` picks the first entry from a family different from the coordinator's active model (`inherit`/`auto` never judges).
-    - `interrogate reviewers`: 2–3 cross-family adversaries with proven-run capability (e.g., `<strong-claude-medium>, codex:<top-coding-slug>(high)` for cost-efficient 2-family coverage, or add `<strong-gemini-high>` for 3-family coverage).
+- **When `codex` is available (multi-backend, quota-aware recommendation: Gemini > Codex > Opus):**
+  - `cli bridge`: pick a low-cost native Gemini model (e.g., `gemini-helium-low`, or the lowest-effort `hydrogen` / `flash_lite` variant) to act strictly as a zero-overhead forwarding wrapper.
+  - `judgment and prose` & `strongest judgment`: recommend the strongest large-context native Gemini reasoning model for design, contracts, `plan.md`, and cross-module boundaries (e.g., `gemini-4-carbon-high`).
+  - `feature, refactoring`: recommend a high-effort native Gemini coding model for scaffolding and vertical slices (e.g., `gemini-4-neon-xhigh`, or `inherit` to use the active session model).
+  - `bug-fix`, `perf-issue`, `hillclimb`: recommend a fast native Gemini coding model (e.g., `gemini-4-neon-high`) for low latency and quota conservation; reserve `codex:<top-coding-slug>(high)` for persistent failures or 3-failure escalation.
+  - `fanout workers`: recommend a cost-efficient native implementation model for disjoint parallel modules (e.g., `gemini-helium-xhigh`).
+  - `no-comments reviewer`: recommend a fast, low-cost native model (e.g., `gemini-helium-medium`).
+  - **Multi-model cross-family panels** (reserve high-cost Claude Opus for low-consumption, high-leverage read-only judging):
+    - `arena runners`: 2 strong models spanning distinct families (e.g., `gemini-4-carbon-high, codex:<top-coding-slug>(high)`). Do not downgrade runners to lightweight models; control cost by invoking `/arena` selectively.
+    - `arena cross-judge pool`: ordered preference list placing the highest-leverage read-only judge first (e.g., `claude-opus-5-5-high, codex:<top-coding-slug>(high), gemini-4-carbon-high`); `arena` runs only one judge from a family different from the coordinator's active model (`inherit`/`auto` never judges).
+    - `interrogate reviewers`: 2-family coverage without routine Opus burn (e.g., `gemini-4-carbon-high, codex:<top-coding-slug>(high)`).
+    - `thermos reviewers`: cross-family review relative to the primary Gemini implementation workers (e.g., `codex:<top-coding-slug>(high)`).
 - **When `codex` is unavailable (Antigravity-only fallback):**
   - Omit `cli bridge` (or leave unset) and recommend cross-family native Antigravity panels from Step 1 (or `inherit` if only one family exists).
 
@@ -118,7 +121,7 @@ After confirming the model sheet, check the current workspace once:
 
 When any role resolves to `codex:<slug>(<effort>)` (or `codex:<slug>`):
 
-1. **Resolve bridge model:** Spawn a `swarm` worker (`swarm(action="add", name=..., model=<cli bridge>, workspace=..., brief=...)`) using the `cli bridge` model from `~/.gemini/config/pstack-models.md` (if `cli bridge` is unset, fall back to the cheapest available `hydrogen` or `flash_lite` model from `swarm(action="models", all=true)`).
+1. **Resolve bridge model:** Spawn a `swarm` worker (`swarm(action="add", name=..., model=<cli bridge>, workspace=..., brief=...)`) using the `cli bridge` model from `~/.gemini/config/pstack-models.md` (if `cli bridge` is unset, fall back to a low-cost `helium`, `hydrogen`, or `flash_lite` model from `swarm(action="models", all=true)`).
 2. **Safe scratch paths (`/tmp/pstack-codex-*`):** Write the task prompt to `/tmp/pstack-codex-<id>-prompt.md` and pass `-o /tmp/pstack-codex-<id>-out.md` (or a private file inside the worker's own workspace). **Never** pass an `-o` path under `~/.gemini/`, which fails with `Not a directory (os error 20)` behind Antigravity's protection boundary.
 3. **Invoke `codex exec` non-interactively:**
    ```sh

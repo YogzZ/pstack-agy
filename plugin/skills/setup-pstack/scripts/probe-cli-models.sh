@@ -212,6 +212,10 @@ codex_version=""
 if command -v "$codex_bin" >/dev/null 2>&1; then
   codex_installed=1
   codex_version=$("$codex_bin" --version 2>/dev/null | head -n 1 || true)
+elif [ -z "${PSTACK_CODEX_BIN:-}" ] && [ -x "$HOME/.local/bin/codex" ]; then
+  codex_bin="$HOME/.local/bin/codex"
+  codex_installed=1
+  codex_version=$("$codex_bin" --version 2>/dev/null | head -n 1 || true)
 fi
 
 PROBE_CODEX_INSTALLED="$codex_installed" \
